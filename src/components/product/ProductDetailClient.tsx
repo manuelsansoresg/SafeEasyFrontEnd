@@ -1,5 +1,6 @@
 "use client";
 
+import MediaVideo from "@/components/ui/MediaVideo";
 import { catalogLabels } from "@/lib/catalogLabels";
 import type { AgendaBusinessType } from "@/lib/agendaTitle";
 import { useState, useEffect, useRef } from "react";
@@ -50,7 +51,7 @@ interface ProductMedia {
   filename: string;
   path: string;
   url: string;
-  thumbnail_url: string | null;
+  thumbnail_url?: string | null;
   is_primary: boolean;
   position: number;
 }
@@ -114,7 +115,7 @@ export interface ProductDetail extends PublicPropertyLocationFields {
   slug: string;
   average_rating: number;
   image: string | null;
-  thumbnail_url: string | null;
+  thumbnail_url?: string | null;
   category?: {
     id: number;
     name: string;
@@ -130,7 +131,7 @@ export interface ProductDetail extends PublicPropertyLocationFields {
     is_active: boolean;
     slug: string;
     image: string | null;
-    thumbnail_url: string | null;
+    thumbnail_url?: string | null;
   };
   media: ProductMedia[];
   ratings: Rating[];
@@ -408,8 +409,9 @@ export default function ProductDetailPage({ initialProduct, demoCatalogHref, bus
       }
 
       // Strategy 1: Try direct fetch (ID or Slug supported?)
-      let res = await fetch(`${baseUrl}/products/${encodeURIComponent(slug)}?ts=${Date.now()}`, {
-        headers
+      let res = await fetch(`${baseUrl}/products/${encodeURIComponent(slug)}`, {
+        headers,
+        cache: "no-store",
       });
 
       // Retry without token if 401 (e.g. expired token not yet refreshed)
@@ -417,8 +419,9 @@ export default function ProductDetailPage({ initialProduct, demoCatalogHref, bus
            console.warn("[ProductDetail] Fetch with token failed (401). Retrying without token...");
            // Remove auth header for retry
            const retryHeaders = { 'Accept': 'application/json' };
-           res = await fetch(`${baseUrl}/products/${encodeURIComponent(slug)}?ts=${Date.now()}`, {
-                headers: retryHeaders
+           res = await fetch(`${baseUrl}/products/${encodeURIComponent(slug)}`, {
+                headers: retryHeaders,
+                cache: "no-store",
            });
       }
       
@@ -442,8 +445,9 @@ export default function ProductDetailPage({ initialProduct, demoCatalogHref, bus
                 if (productSummary.slug === slug || String(productSummary.id) === String(slug)) {
                      if (process.env.NODE_ENV === "development") console.log(`[ProductDetail] Found product by search. ID: ${productSummary.id}. Fetching details...`);
                      // Now fetch details by ID
-                     res = await fetch(`${baseUrl}/products/${productSummary.id}?ts=${Date.now()}`, {
-                        headers: { 'Accept': 'application/json' }
+                     res = await fetch(`${baseUrl}/products/${productSummary.id}`, {
+                        headers: { 'Accept': 'application/json' },
+                        cache: "no-store",
                      });
                 } else {
                      console.warn(`[ProductDetail] Slug mismatch. Expected: ${slug}, Found: ${productSummary.slug}`);
@@ -538,7 +542,7 @@ export default function ProductDetailPage({ initialProduct, demoCatalogHref, bus
     }
   };
 
-  const getFullImageUrl = (path: string | null) => {
+  const getFullImageUrl = (path?: string | null) => {
     if (!path) return "";
     if (path.startsWith("http")) return path;
     const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || 'https://drooopy.com/api').replace(/\/+$/, '');
@@ -778,12 +782,15 @@ export default function ProductDetailPage({ initialProduct, demoCatalogHref, bus
                 {currentMedia ? (
                   currentMedia.type === 'video' ? (
                     <div className="w-full h-full flex items-center justify-center bg-black">
-                      <video 
-                        src={getFullImageUrl(currentMedia.url)} 
-                        className="w-full h-full object-contain"
-                        controls
-                        onClick={(e) => e.stopPropagation()} // Prevent zoom on video click? User said "debe reproducirse igual" but "si le das click se agranda". Maybe separate click targets or just allow zoom.
-                      />
+                      {!isZoomOpen && (
+                        <MediaVideo
+                          key={currentMedia.url}
+                          src={getFullImageUrl(currentMedia.url)}
+                          poster={currentMedia.thumbnail_url ? getFullImageUrl(currentMedia.thumbnail_url) : undefined}
+                          className="w-full h-full object-contain"
+                          onClick={(event) => event.stopPropagation()}
+                        />
+                      )}
                     </div>
                   ) : (
                     <img 
@@ -813,20 +820,23 @@ export default function ProductDetailPage({ initialProduct, demoCatalogHref, bus
                   {mediaList.map((media, index) => (
                     <button
                       key={media.id}
+                      aria-label={`${media.type === "video" ? "Video" : "Imagen"} ${index + 1}`}
                       onClick={() => setSelectedMediaIndex(index)}
                       className={`
                         relative flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition-all
                         ${selectedMediaIndex === index ? 'border-primary ring-2 ring-primary/20' : 'border-gray-200 hover:border-gray-300'}
                       `}
                     >
-                      {media.type === 'video' ? (
+                      {media.type === 'video' && !media.thumbnail_url ? (
                         <div className="w-full h-full bg-gray-900 flex items-center justify-center">
                           <Play size={24} className="text-white" />
                         </div>
                       ) : (
                         <img 
-                          src={getFullImageUrl(media.url)} 
-                          alt={`View ${index + 1}`}
+                          src={getFullImageUrl(media.thumbnail_url || media.url)}
+                          loading="lazy"
+                          decoding="async"
+                          alt=""
                           className="w-full h-full object-cover"
                         />
                       )}
@@ -1147,7 +1157,7 @@ export default function ProductDetailPage({ initialProduct, demoCatalogHref, bus
                     id={String(p.id)}
                     title={p.title}
                     price={p.price}
-                    image={p.thumbnail_url || ""}
+                    image={p.thumbnail_url || p.image || ""}
                     minOrder="1 pieza"
                     isRealEstate={p.is_real_estate === true ? true : undefined}
                     propertyOperationType={p.property_operation_type}
@@ -1207,11 +1217,11 @@ export default function ProductDetailPage({ initialProduct, demoCatalogHref, bus
             onClick={(e) => e.stopPropagation()}
           >
             {currentMedia.type === 'video' ? (
-              <video 
-                src={getFullImageUrl(currentMedia.url)} 
+              <MediaVideo
+                key={currentMedia.url}
+                src={getFullImageUrl(currentMedia.url)}
+                poster={currentMedia.thumbnail_url ? getFullImageUrl(currentMedia.thumbnail_url) : undefined}
                 className="max-w-full max-h-[85vh] rounded-lg shadow-2xl"
-                controls
-                autoPlay
               />
             ) : (
               <img 
@@ -1226,16 +1236,20 @@ export default function ProductDetailPage({ initialProduct, demoCatalogHref, bus
              {mediaList.map((media, index) => (
                <button
                  key={media.id}
+                 aria-label={`${media.type === "video" ? "Video" : "Imagen"} ${index + 1}`}
                  onClick={(e) => { e.stopPropagation(); setSelectedMediaIndex(index); }}
                  className={`w-12 h-12 rounded-md overflow-hidden border-2 transition-all ${selectedMediaIndex === index ? 'border-white scale-110' : 'border-white/30 hover:border-white/70'}`}
                >
-                 {media.type === 'video' ? (
+                 {media.type === 'video' && !media.thumbnail_url ? (
                    <div className="w-full h-full bg-gray-800 flex items-center justify-center">
                      <Play size={16} className="text-white" />
                    </div>
                  ) : (
                    <img 
-                      src={getFullImageUrl(media.url)} 
+                      src={getFullImageUrl(media.thumbnail_url || media.url)}
+                      loading="lazy"
+                      decoding="async"
+                      alt=""
                       className="w-full h-full object-cover" 
                    />
                  )}

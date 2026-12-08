@@ -1,4 +1,6 @@
 import { fetchWithAuth } from "@/lib/api";
+import { translateMediaError } from "@/lib/errorMessages";
+import { validateImageUpload } from "@/lib/mediaUpload";
 import type {
   SupplierGalleryImage,
   SupplierGalleryUploadResult,
@@ -60,7 +62,7 @@ async function readError(response: Response, fallback: string) {
       if (detail === "You can upload up to 10 images at once") {
         return "Solo puedes subir 10 imágenes a la vez.";
       }
-      return detail;
+      return translateMediaError(detail);
     }
     if (Array.isArray(detail)) {
       const messages = detail.flatMap((item) => {
@@ -125,8 +127,15 @@ export const supplierGalleryService = {
     supplierId: number,
     images: File[],
   ): Promise<SupplierGalleryUploadResult> {
+    if (!images.length || images.length > 10) {
+      throw new SupplierGalleryRequestError("Selecciona entre 1 y 10 imágenes.", 400);
+    }
     const formData = new FormData();
-    images.forEach((image) => formData.append("images", image));
+    for (const image of images) {
+      const error = validateImageUpload(image);
+      if (error) throw new SupplierGalleryRequestError(error, 400);
+      formData.append("images", image);
+    }
 
     const response = await fetchWithAuth(
       `/api/suppliers/${encodeURIComponent(String(supplierId))}/gallery`,

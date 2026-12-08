@@ -231,12 +231,13 @@ function InlineVideo({ src, poster }: { src: string; poster?: string }) {
 }
 
 function Carousel({ images }: { images: CarouselImage[] }) {
-    const [currentIndex, setCurrentIndex] = useState(0);
+    const [slide, setSlide] = useState({ current: 0, previous: -1 });
+    const currentIndex = slide.current < images.length ? slide.current : 0;
   
     useEffect(() => {
       if (images.length <= 1) return;
       const interval = setInterval(() => {
-        setCurrentIndex((prev) => (prev + 1) % images.length);
+        setSlide(({ current }) => ({ current: (current + 1) % images.length, previous: current }));
       }, 5000);
       return () => clearInterval(interval);
     }, [images.length]);
@@ -254,8 +255,9 @@ function Carousel({ images }: { images: CarouselImage[] }) {
     return (
       <div className="relative w-full h-full overflow-hidden bg-black">
         {images.map((img, index) => {
-          const desktopSrc = getImageUrl(img.image);
-          const mobileSrc = getImageUrl(img.image_movil || img.image);
+          const shouldRenderMedia = index === currentIndex || index === slide.previous;
+          const desktopSrc = getImageUrl(img.image || img.image_movil || img.thumbnail || img.thumbnail_movil || "");
+          const mobileSrc = getImageUrl(img.image_movil || img.image || img.thumbnail_movil || img.thumbnail || "");
 
           return (
             <div
@@ -264,25 +266,30 @@ function Carousel({ images }: { images: CarouselImage[] }) {
                 index === currentIndex ? "opacity-100" : "opacity-0"
               }`}
             >
-              <div className="absolute inset-0 bg-neutral-950" />
-              <picture className="absolute inset-0 block">
-                <source media="(min-width: 768px)" srcSet={desktopSrc} />
-                <img
-                  src={mobileSrc}
-                  alt=""
-                  aria-hidden="true"
-                  className="absolute inset-0 h-full w-full scale-110 object-cover opacity-80 blur-2xl saturate-125"
-                />
-              </picture>
-              <div className="absolute inset-0 bg-black/15" />
-              <picture className="relative z-10 block h-full w-full">
-                <source media="(min-width: 768px)" srcSet={desktopSrc} />
-                <img
-                  src={mobileSrc}
-                  alt={`Imagen ${index + 1} del encabezado`}
-                  className="h-full w-full object-cover object-center drop-shadow-[0_24px_80px_rgba(0,0,0,0.45)] xl:object-contain"
-                />
-              </picture>
+              {shouldRenderMedia && <>
+                <div className="absolute inset-0 bg-neutral-950" />
+                <picture className="absolute inset-0 block">
+                  <source media="(min-width: 768px)" srcSet={desktopSrc} />
+                  <img
+                    src={mobileSrc}
+                    alt=""
+                    aria-hidden="true"
+                    decoding="async"
+                    className="absolute inset-0 h-full w-full scale-110 object-cover opacity-80 blur-2xl saturate-125"
+                  />
+                </picture>
+                <div className="absolute inset-0 bg-black/15" />
+                <picture className="relative z-10 block h-full w-full">
+                  <source media="(min-width: 768px)" srcSet={desktopSrc} />
+                  <img
+                    src={mobileSrc}
+                    alt={`Imagen ${index + 1} del encabezado`}
+                    decoding="async"
+                    fetchPriority={index === 0 && slide.previous === -1 ? "high" : "auto"}
+                    className="h-full w-full object-cover object-center drop-shadow-[0_24px_80px_rgba(0,0,0,0.45)] xl:object-contain"
+                  />
+                </picture>
+              </>}
             </div>
           );
         })}
@@ -292,7 +299,7 @@ function Carousel({ images }: { images: CarouselImage[] }) {
                 {images.map((_, idx) => (
                     <button
                         key={idx}
-                        onClick={() => setCurrentIndex(idx)}
+                        onClick={() => setSlide(({ current }) => ({ current: idx, previous: current }))}
                         className={`w-3 h-3 rounded-full transition-all duration-300 ${
                             idx === currentIndex ? "supplier-surface-primary bg-[var(--supplier-primary-action,#168e00)] w-8" : "bg-[var(--supplier-card-background,#ffffff)]/50 hover:bg-[var(--supplier-card-background,#ffffff)]"
                         }`}
@@ -326,6 +333,7 @@ interface SupplierProduct {
   supplier_subcategory_id?: number | null;
   slug: string;
   average_rating?: number;
+  image?: string | null;
   thumbnail_url?: string | null;
   category?: DrooopyCategory | null;
   subcategory?: SupplierProductSubcategory | null;
@@ -488,7 +496,9 @@ export default function SupplierPage({ initialSupplier, initialProducts, publicP
   const [publicMenusLoading, setPublicMenusLoading] = useState(!isDemo);
   const headerVideoRef = useRef<HTMLVideoElement>(null);
   const supplierViewSentRef = useRef<Set<string>>(new Set());
-  const [isHeaderVideoPlaying, setIsHeaderVideoPlaying] = useState(false);
+  const [failedHeaderVideo, setFailedHeaderVideo] = useState<string | null>(null);
+  const headerVideo = supplier?.header_media_type === "video" ? supplier.header_video : null;
+  const showHeaderVideo = Boolean(headerVideo && headerVideo !== failedHeaderVideo);
   const [isMuted, setIsMuted] = useState(true);
   const tabsRef = useRef<HTMLDivElement>(null);
   const [shouldScrollToContact, setShouldScrollToContact] = useState(false);
@@ -592,34 +602,25 @@ export default function SupplierPage({ initialSupplier, initialProducts, publicP
   }, [shouldScrollToContact, activeTab]);
 
   useEffect(() => {
-    if (headerVideoRef.current) {
-      if (isHeaderVideoPlaying) {
-        headerVideoRef.current.play().catch((e) => {
-          if (process.env.NODE_ENV === "development") console.log("Auto-play prevented", e);
-        });
-      } else {
-        headerVideoRef.current.pause();
-      }
-    }
-  }, [isHeaderVideoPlaying]);
+    const video = headerVideoRef.current;
+    if (!video) return;
 
-  // Header Video Observer
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          setIsHeaderVideoPlaying(entry.isIntersecting);
-        });
-      },
-      { threshold: 0.5 }
-    );
-
-    if (headerVideoRef.current) {
-      observer.observe(headerVideoRef.current);
+    const play = () => void video.play().catch(() => {});
+    if (typeof IntersectionObserver === "undefined") {
+      play();
+      return;
     }
 
-    return () => observer.disconnect();
-  }, []);
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) play();
+      else video.pause();
+    });
+    observer.observe(video);
+    return () => {
+      observer.disconnect();
+      video.pause();
+    };
+  }, [headerVideo, showHeaderVideo]);
 
   const [products, setProducts] = useState<SupplierProduct[]>(initialProducts);
   const [productCatalog, setProductCatalog] = useState<SupplierProduct[]>(isDemo ? initialProducts : []);
@@ -1369,17 +1370,19 @@ const contactHref = supplier?.phone
              isDirectory ? "xl:top-0" : "xl:top-24"
            }`}
          >
-           {supplier.header_media_type === 'video' && supplier.header_video ? (
+           {showHeaderVideo && headerVideo ? (
                <video
                  ref={headerVideoRef}
-                 src={getImageUrl(supplier.header_video)}
-                 autoPlay
+                 src={getImageUrl(headerVideo)}
+                 poster={supplier.header_video_thumbnail ? getImageUrl(supplier.header_video_thumbnail) : undefined}
+                 preload="none"
+                 onError={() => setFailedHeaderVideo(headerVideo)}
                  muted={isMuted}
                  loop
                  playsInline
                  className="absolute inset-0 h-full w-full scale-105 object-cover opacity-90 transition-transform duration-[30s] ease-linear group-hover:scale-100"
                />
-           ) : supplier.header_media_type === 'image' && supplier.header_image ? (
+           ) : supplier.header_image ? (
                <Image src={getImageUrl(supplier.header_image)} alt={`Portada de ${supplier.name}`} fill unoptimized className="object-cover object-center xl:object-contain" />
            ) : (
                <Carousel images={(supplier.carousel_images || []).slice(0, 3)} />
@@ -1390,7 +1393,7 @@ const contactHref = supplier?.phone
            <div className="absolute inset-x-0 bottom-0 z-10 h-32 bg-gradient-to-t from-black/40 to-transparent md:h-56" />
 
            {/* Audio Toggle */}
-           {supplier.header_media_type === 'video' && supplier.header_video && (
+           {showHeaderVideo && (
                <button
                   onClick={toggleMute}
                   className="absolute bottom-6 right-6 z-40 rounded-full border border-white/20 bg-black/40 p-3 text-[color:var(--supplier-inverse,#ffffff)] backdrop-blur-md transition-all hover:scale-110 hover:bg-black/60"
@@ -1787,6 +1790,7 @@ const contactHref = supplier?.phone
                           propertyOperationType={product.property_operation_type}
                           image={
                             product.thumbnail_url ||
+                            product.image ||
                             product.subcategory?.thumbnail_url ||
                             ""
                           }

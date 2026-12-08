@@ -44,8 +44,8 @@ const getImageUrl = (path: string | null | undefined) => {
 
 function ServiceCard({ service }: { service: SearchService }) {
   const cover =
-    getImageUrl(service.cover_image_url) ||
     getImageUrl((service as Record<string, unknown>).cover_thumbnail_url as string) ||
+    getImageUrl(service.cover_image_url) ||
     getImageUrl(((service.images as Array<Record<string, string>> | undefined)?.[0]?.image_url) || null);
 
   return (
@@ -553,7 +553,7 @@ export function RecommendationsSection({
                           id={String(product.id)}
                           title={product.title}
                           price={product.price}
-                          image={product.thumbnail_url || ""}
+                          image={product.thumbnail_url || product.image || ""}
                           slug={product.slug}
                           rating={Number(product.average_rating || 0)}
                           sales={product.sales_count || 0}

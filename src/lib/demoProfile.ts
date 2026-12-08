@@ -31,7 +31,7 @@ export type DemoProduct = ProductPropertyLocation & {
   price: number;
   image: string | null;
   thumbnail_url: string | null;
-  media?: Array<{ type: string; url: string }>;
+  media?: Array<{ type: string; url: string; thumbnail_url?: string | null }>;
   sku?: string | null;
   stock?: number;
 };

@@ -116,7 +116,7 @@ export function DirectoryGallerySection({ supplierId, initialImages }: Directory
           style={{ columnFill: "balance" }}
         >
           {images.map((image, index) => {
-            const url = buildImageUrl(image.image_url);
+            const url = buildImageUrl(image.thumbnail_url || image.image_url);
             return (
               <button
                 key={image.id}

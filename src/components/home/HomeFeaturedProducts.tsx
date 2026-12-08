@@ -125,6 +125,7 @@ export function HomeFeaturedProducts({ businessTypeSlug, initialProducts = [] }:
                     {product.image ? (
                       <Image
                         src={product.image}
+                        sizes="(max-width: 767px) 45vw, 33vw"
                         alt={product.title}
                         fill
                         className="object-cover object-center group-hover:scale-105 transition-transform duration-300"

@@ -1,6 +1,8 @@
 'use client';
 
-import { useState, useEffect, type ClipboardEvent } from 'react';
+import { translateMediaError } from "@/lib/errorMessages";
+import { IMAGE_ACCEPT, validateImageUpload } from "@/lib/mediaUpload";
+import { useState, useEffect, useRef, type ClipboardEvent } from 'react';
 import { Loader2, Truck, Store } from 'lucide-react';
 import FileUpload from '@/components/ui/FileUpload';
 import MapPicker from '@/components/ui/MapPicker';
@@ -68,6 +70,7 @@ const pickSupplierItems = (payload: unknown): SupplierListItem[] => {
 };
 
 export default function StepSupplier({ userId, token, onSuccess }: StepSupplierProps) {
+  const submitting = useRef(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [catalogLoading, setCatalogLoading] = useState({
@@ -325,20 +328,20 @@ export default function StepSupplier({ userId, token, onSuccess }: StepSupplierP
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    if (submitting.current) return;
     setError(null);
 
     if (!userId) {
       setError("Error: No se ha identificado el usuario. Por favor intente registrarse nuevamente.");
-      setLoading(false);
       return;
     }
     if (formData.has_store && !formData.accepts_delivery && !formData.accepts_pickup) {
       setError("Selecciona al menos una opción de entrega.");
-      setLoading(false);
       return;
     }
 
+    submitting.current = true;
+    setLoading(true);
     try {
       const data = new FormData();
       
@@ -411,7 +414,6 @@ export default function StepSupplier({ userId, token, onSuccess }: StepSupplierP
       if (logo) data.append('logo', logo);
       if (aboutImage) {
         data.append('about_media', aboutImage);
-        data.append('about_image', aboutImage);
       }
 
       const debugEntries: Array<{ key: string; value: unknown }> = [];
@@ -446,7 +448,7 @@ export default function StepSupplier({ userId, token, onSuccess }: StepSupplierP
         
         if (errData.detail) {
             if (typeof errData.detail === 'string') {
-                errorMessage = errData.detail;
+                errorMessage = translateMediaError(errData.detail);
             } else if (Array.isArray(errData.detail)) {
                 // Pydantic/FastAPI validation errors
                 errorMessage = errData.detail.map((err) => `${err.loc?.join('.') ?? 'campo'} : ${err.msg ?? 'valor inválido'}`).join(', ');
@@ -462,7 +464,6 @@ export default function StepSupplier({ userId, token, onSuccess }: StepSupplierP
         
         // Show error in UI instead of throwing to avoid Next.js overlay
         setError(errorMessage);
-        setLoading(false);
         return; 
       }
 
@@ -472,6 +473,8 @@ export default function StepSupplier({ userId, token, onSuccess }: StepSupplierP
     } catch (err: unknown) {
       console.error("Error submitting supplier:", err);
       setError(err instanceof Error ? err.message : "Ocurrió un error inesperado");
+    } finally {
+      submitting.current = false;
       setLoading(false);
     }
   };
@@ -810,13 +813,18 @@ export default function StepSupplier({ userId, token, onSuccess }: StepSupplierP
                    label="Logo de la Empresa"
                    value={logo}
                    onChange={setLogo}
+                   accept={IMAGE_ACCEPT}
+                   validateFile={validateImageUpload}
+                   disabled={loading}
                    helperText="Recomendado: Formato cuadrado, mín. 400x400px"
                />
                <FileUpload
                    label="Imagen 'Sobre Nosotros'"
                    value={aboutImage}
                    onChange={setAboutImage}
-                   accept="image/*"
+                   accept={IMAGE_ACCEPT}
+                   validateFile={validateImageUpload}
+                   disabled={loading}
                    helperText="Formatos recomendados: JPG/PNG"
                />
              </div>

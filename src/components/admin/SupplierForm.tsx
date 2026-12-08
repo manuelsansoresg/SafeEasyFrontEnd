@@ -1,5 +1,6 @@
 "use client";
 
+import { IMAGE_ACCEPT, validateImageUpload } from "@/lib/mediaUpload";
 import { useState, useEffect, useCallback, useRef, type ClipboardEvent } from "react";
 import { useAuthStore } from "@/store/useAuthStore";
 import { usePathname, useRouter } from "next/navigation";
@@ -1502,7 +1503,6 @@ export default function SupplierForm({
         if (logo) data.append("logo", logo);
         if (aboutImage) {
           data.append("about_media", aboutImage);
-          data.append("about_image", aboutImage);
         }
         if (introImage) {
           data.append("intro_image", introImage);
@@ -2330,18 +2330,21 @@ export default function SupplierForm({
             <FileUpload
               label="Logo de tu negocio"
               value={logo}
-            onChange={handleLogoChange}
-            currentImageUrl={logoPreviewUrl || undefined}
+              onChange={handleLogoChange}
+              accept={IMAGE_ACCEPT}
+              validateFile={validateImageUpload}
+              currentImageUrl={logoPreviewUrl || undefined}
               helperText="Usa una imagen clara y preferentemente cuadrada."
             />
 
             <FileUpload
               label="Imagen 'Sobre Nosotros'"
               value={aboutImage}
-            onChange={handleAboutImageChange}
-            accept="image/*"
-            currentImageUrl={aboutMediaPreviewUrl || undefined}
-            helperText="Formatos recomendados: JPG/PNG"
+              onChange={handleAboutImageChange}
+              accept={IMAGE_ACCEPT}
+              validateFile={validateImageUpload}
+              currentImageUrl={aboutMediaPreviewUrl || undefined}
+              helperText="Formatos recomendados: JPG/PNG"
             />
           </div>
           </section>
@@ -2482,7 +2485,8 @@ export default function SupplierForm({
               label="Imagen de introducción"
               value={introImage}
               onChange={handleIntroImageChange}
-              accept="image/*"
+              accept={IMAGE_ACCEPT}
+              validateFile={validateImageUpload}
               currentImageUrl={introImagePreviewUrl || undefined}
               disabled={deletingIntroImage}
               helperText="Formatos recomendados: JPG/PNG/WebP. Tamaño sugerido 1600x900px."

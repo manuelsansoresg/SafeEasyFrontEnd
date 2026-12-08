@@ -15,6 +15,7 @@ interface FileUploadProps {
   disabled?: boolean;
   removeBehavior?: "clear_all" | "clear_selection";
   onRemoveExisting?: () => void;
+  validateFile?: (file: File) => string | null;
 }
 
 export default function FileUpload({
@@ -27,7 +28,8 @@ export default function FileUpload({
   helperText = "Arrastra y suelta o haz clic para seleccionar",
   disabled = false,
   removeBehavior = "clear_all",
-  onRemoveExisting
+  onRemoveExisting,
+  validateFile,
 }: FileUploadProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
@@ -61,6 +63,11 @@ export default function FileUpload({
   };
 
   const isAllowedFile = (file: File) => {
+    if (validateFile) {
+      const error = validateFile(file);
+      if (error) showToast("error", error);
+      return !error;
+    }
     if (!accept) return true;
     const patterns = accept.split(',').map((p) => p.trim());
     const mime = file.type;
@@ -87,19 +94,10 @@ export default function FileUpload({
 
   // Update preview when value changes
   useEffect(() => {
-    let cancelled = false;
-
     if (value) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (!cancelled) setPreview(reader.result as string);
-      };
-      reader.readAsDataURL(value);
-
-      return () => {
-        cancelled = true;
-        if (reader.readyState === FileReader.LOADING) reader.abort();
-      };
+      const url = URL.createObjectURL(value);
+      setPreview(url);
+      return () => URL.revokeObjectURL(url);
     } else {
       setPreview(null);
       if (inputRef.current) inputRef.current.value = '';
@@ -238,6 +236,9 @@ export default function FileUpload({
                     src={displayImage || undefined}
                     className="max-h-48 max-w-full rounded-lg shadow-sm object-contain"
                     controls
+                    playsInline
+                    preload="metadata"
+                    onClick={(event) => event.stopPropagation()}
                   />
                 ) : (
                   <img
@@ -246,7 +247,7 @@ export default function FileUpload({
                     className="max-h-48 max-w-full rounded-lg shadow-sm object-contain"
                   />
                 )}
-                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/image:opacity-100 transition-opacity rounded-lg flex items-center justify-center">
+                <div className="pointer-events-none absolute inset-0 bg-black/40 opacity-0 group-hover/image:opacity-100 transition-opacity rounded-lg flex items-center justify-center">
                   <p className="text-white text-sm font-medium">Cambiar archivo</p>
                 </div>
               </div>
@@ -258,8 +259,10 @@ export default function FileUpload({
                       src={effectiveCurrentUrl}
                       className="max-h-48 max-w-full rounded-lg shadow-sm object-contain"
                       controls
+                      playsInline
+                      preload="none"
+                      onClick={(event) => event.stopPropagation()}
                       onError={() => setInlineError(true)}
-                      crossOrigin="anonymous"
                     />
                   </div>
                 ) : !inlineError && !isPdf ? (
@@ -312,6 +315,7 @@ export default function FileUpload({
             
             {(value || (effectiveCurrentUrl && removeBehavior === "clear_all")) && !disabled && (
               <button
+                type="button"
                 onClick={handleRemove}
                 className="absolute -top-2 -right-2 bg-red-500 text-white p-1.5 rounded-full hover:bg-red-600 shadow-md transition-colors z-10"
                 title="Eliminar selección"

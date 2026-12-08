@@ -2,7 +2,7 @@ export interface SupplierGalleryImage {
   id: number;
   supplier_id: number;
   image_url: string;
-  thumbnail_url: string;
+  thumbnail_url?: string | null;
   position: number;
   created_at: string;
 }

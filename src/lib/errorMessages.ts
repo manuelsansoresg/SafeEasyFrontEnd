@@ -84,6 +84,28 @@ export const translateStockErrorMessage = (message: string) => {
   return message;
 };
 
+const MEDIA_ERRORS: Record<string, string> = {
+  "file type not allowed": "El tipo de archivo no está permitido.",
+  "file extension not allowed": "La extensión del archivo no está permitida.",
+  "file content does not match declared type": "El contenido del archivo no coincide con su tipo.",
+  "file is empty": "El archivo está vacío.",
+  "invalid webp signature": "El archivo WebP no es válido.",
+  "invalid or oversized image": "La imagen no es válida o supera las dimensiones permitidas.",
+  "invalid, animated or oversized image": "La imagen no es válida, es animada o supera las dimensiones permitidas.",
+  "image extension, mime and decoded format must match": "La extensión de la imagen no coincide con su formato.",
+  "invalid video container signature": "El contenedor de video no es válido.",
+  "video mime and extension must match": "La extensión del video no coincide con su formato.",
+  "invalid video or video conversion failed": "El video es inválido o el servidor no pudo convertirlo.",
+  "video processing timed out": "El servidor tardó demasiado en procesar el video.",
+};
+
+export function translateMediaError(message: string) {
+  const key = message.trim().toLowerCase();
+  const maxSize = /^file too large\. max size is ([\d.]+)mb$/.exec(key)?.[1];
+  if (maxSize) return `El archivo supera el límite de ${Number(maxSize)} MB.`;
+  return MEDIA_ERRORS[key] ?? message;
+}
+
 const getDetailMessages = (detail: unknown): string[] => {
   if (Array.isArray(detail)) {
     return detail
@@ -97,7 +119,7 @@ const getDetailMessages = (detail: unknown): string[] => {
   }
 
   if (typeof detail === "string" && detail.trim()) {
-    return [translateStockErrorMessage(detail.trim())];
+    return [translateMediaError(translateStockErrorMessage(detail.trim()))];
   }
 
   return [];
@@ -118,11 +140,11 @@ export const getSpanishErrorMessage = (
   }
 
   if (typeof record.message === "string" && record.message.trim()) {
-    return translateStockErrorMessage(record.message.trim());
+    return translateMediaError(translateStockErrorMessage(record.message.trim()));
   }
 
   if (typeof record.error === "string" && record.error.trim()) {
-    return translateStockErrorMessage(record.error.trim());
+    return translateMediaError(translateStockErrorMessage(record.error.trim()));
   }
 
   return fallback;

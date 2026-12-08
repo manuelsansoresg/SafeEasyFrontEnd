@@ -13,8 +13,8 @@ interface SupplierProduct {
   price: number;
   stock: number;
   slug: string;
-  thumbnail_url?: string | null;
   image?: string | null;
+  thumbnail_url?: string | null;
   average_rating?: number;
   sales_count?: number;
   supplier?: any;
@@ -172,7 +172,7 @@ export function SupplierProductCarousel({
                 id={String(product.id)}
                 title={product.title}
                 price={product.price}
-                image={product.thumbnail_url || ""}
+                image={product.thumbnail_url || product.image || ""}
                 minOrder="1 pza"
                 isRealEstate={isRealEstate}
                 propertyOperationType={product.property_operation_type}

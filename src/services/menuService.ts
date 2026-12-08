@@ -1,4 +1,6 @@
 import { fetchWithAuth } from "@/lib/api";
+import { translateMediaError } from "@/lib/errorMessages";
+import { validateImageUpload } from "@/lib/mediaUpload";
 import type {
   Menu,
   MenuCatalogItem,
@@ -17,8 +19,16 @@ import type {
 
 const base = "/api/menus";
 
+function menuImageForm(file: File) {
+  const error = validateImageUpload(file, 8);
+  if (error) throw new Error(error);
+  const form = new FormData();
+  form.append("image", file);
+  return form;
+}
+
 function extractError(value: unknown): string | undefined {
-  if (typeof value === "string") return value;
+  if (typeof value === "string") return translateMediaError(value);
   if (Array.isArray(value)) {
     const parts = value.map(extractError).filter(Boolean);
     return parts.length ? parts.join("; ") : undefined;
@@ -161,11 +171,9 @@ export const menuService = {
   },
 
   async uploadImage(id: number, file: File): Promise<Menu> {
-    const formData = new FormData();
-    formData.append("image", file);
     const response = await request(`${base}/${id}/image`, {
       method: "PUT",
-      body: formData,
+      body: menuImageForm(file),
     });
     return response.json();
   },
@@ -260,11 +268,9 @@ export const menuService = {
     itemId: number,
     file: File,
   ): Promise<MenuCatalogItem> {
-    const formData = new FormData();
-    formData.append("image", file);
     const response = await request(`${base}/catalog/items/${itemId}/image`, {
       method: "PUT",
-      body: formData,
+      body: menuImageForm(file),
     });
     return response.json();
   },
@@ -375,13 +381,11 @@ export const menuService = {
     itemId: number,
     file: File,
   ): Promise<MenuItem> {
-    const formData = new FormData();
-    formData.append("image", file);
     const response = await request(
       `${base}/${menuId}/sections/${sectionId}/items/${itemId}/image`,
       {
         method: "PUT",
-        body: formData,
+        body: menuImageForm(file),
       },
     );
     return response.json();

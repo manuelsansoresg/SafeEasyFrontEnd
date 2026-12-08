@@ -165,6 +165,7 @@ export function AdsCarousel({ enableNavigation = true }: AdsCarouselProps) {
               }
             }}
             src={fallbackSrc}
+            decoding="async"
             alt=""
             className="w-full h-auto md:h-full md:object-cover"
           />

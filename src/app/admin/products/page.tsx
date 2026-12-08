@@ -61,40 +61,20 @@ const formatPrice = (value: unknown) => {
 };
 
 function AdminProductImage({ src, alt, className }: { src: string; alt: string; className?: string }) {
-  const [error, setError] = useState(false);
-  const [retryKey, setRetryKey] = useState(0);
-  const [retryCount, setRetryCount] = useState(0);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-  useEffect(() => {
-    setError(false);
-    setRetryCount(0);
-    setRetryKey(0);
-  }, [src]);
-
-  useEffect(() => {
-    if (!error || retryCount >= 3) return;
-    const timer = window.setTimeout(() => {
-      setError(false);
-      setRetryKey((k) => k + 1);
-      setRetryCount((c) => c + 1);
-    }, 1000 * (retryCount + 1));
-    return () => window.clearTimeout(timer);
-  }, [error, retryCount]);
-
-  if (!src || error) {
+  if (!src || src === failedSrc) {
     return <Package className="text-gray-300" size={24} />;
   }
 
   return (
     <img
-      key={`${src}-${retryKey}`}
       src={src}
       alt={alt}
+      loading="lazy"
+      decoding="async"
       className={className}
-      onError={() => {
-        console.warn(`[AdminProductImage] Failed to load: ${src}`);
-        setError(true);
-      }}
+      onError={() => setFailedSrc(src)}
     />
   );
 }
@@ -371,9 +351,9 @@ export default function AdminProductsPage() {
                     <tr key={product.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="px-6 py-4">
                         <div className="w-12 h-12 bg-gray-100 rounded-lg overflow-hidden flex items-center justify-center border border-gray-200">
-                          {product.thumbnail_url ? (
+                          {product.thumbnail_url || product.image ? (
                             <AdminProductImage
-                              src={product.thumbnail_url}
+                              src={product.thumbnail_url || product.image || ""}
                               alt={product.title}
                               className="w-full h-full object-cover"
                             />
@@ -435,9 +415,9 @@ export default function AdminProductsPage() {
                 <article key={product.id} className="p-4">
                   <div className="flex items-start gap-3">
                     <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-100 flex items-center justify-center">
-                      {product.thumbnail_url ? (
+                      {product.thumbnail_url || product.image ? (
                         <AdminProductImage
-                          src={product.thumbnail_url}
+                          src={product.thumbnail_url || product.image || ""}
                           alt={product.title}
                           className="h-full w-full object-cover"
                         />

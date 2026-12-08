@@ -13,6 +13,21 @@ interface MultiFileUploadProps {
   helperText?: string;
   maxFiles?: number | null;
   disabled?: boolean;
+  validateFile?: (file: File) => string | null;
+}
+
+function LocalImagePreview({ file }: { file: File }) {
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const previewUrl = URL.createObjectURL(file);
+    setUrl(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [file]);
+
+  return url
+    ? <img src={url} alt="" width={32} height={32} className="size-8 rounded object-cover" />
+    : <ImageIcon size={14} className="text-blue-500" />;
 }
 
 export default function MultiFileUpload({
@@ -23,7 +38,8 @@ export default function MultiFileUpload({
   className = "",
   helperText = "Arrastra y suelta o haz clic para seleccionar",
   maxFiles = 10,
-  disabled = false
+  disabled = false,
+  validateFile,
 }: MultiFileUploadProps) {
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -66,15 +82,22 @@ export default function MultiFileUpload({
 
   const addFiles = (newFiles: File[]) => {
     if (disabled) return;
-    const totalFiles = value.length + newFiles.length;
+    const validFiles = newFiles.filter((file) => {
+      const error = validateFile?.(file);
+      if (error) setToast({ type: "error", message: error });
+      return !error;
+    });
+    if (!validFiles.length) return;
+
+    const totalFiles = value.length + validFiles.length;
     if (maxFiles != null && totalFiles > maxFiles) {
       setToast({ type: "info", message: `Solo puedes subir un máximo de ${maxFiles} archivos.` });
-      const allowed = newFiles.slice(0, maxFiles - value.length);
+      const allowed = validFiles.slice(0, Math.max(0, maxFiles - value.length));
       if (allowed.length > 0) {
         onChange([...value, ...allowed]);
       }
     } else {
-      onChange([...value, ...newFiles]);
+      onChange([...value, ...validFiles]);
     }
   };
 
@@ -128,7 +151,7 @@ export default function MultiFileUpload({
               {value.map((file, index) => (
                   <div key={index} className="flex items-center gap-2 text-xs text-gray-600 bg-gray-50 px-3 py-2 rounded-md border border-gray-200 shadow-sm animate-in fade-in zoom-in duration-200">
                       {file.type.startsWith('image/') ? (
-                          <ImageIcon size={14} className="text-blue-500" />
+                          <LocalImagePreview file={file} />
                       ) : (
                           <FileText size={14} className="text-gray-500" />
                       )}

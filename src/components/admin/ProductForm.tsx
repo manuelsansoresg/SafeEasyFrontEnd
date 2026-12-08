@@ -1,5 +1,6 @@
 "use client";
 
+import { IMAGE_ACCEPT, VIDEO_ACCEPT, validateImageUpload, validateVideoUpload } from "@/lib/mediaUpload";
 import { useQuery } from "@tanstack/react-query";
 import { catalogLabels } from "@/lib/catalogLabels";
 import { useState, useEffect, useRef, type ClipboardEvent } from "react";
@@ -15,7 +16,8 @@ import {
   Loader2, 
   CheckCircle, 
   X, 
-  Eye
+  Eye,
+  Play,
 } from "lucide-react";
 import slugify from "slugify";
 import 'react-quill-new/dist/quill.snow.css';
@@ -84,7 +86,7 @@ interface ProductMedia {
   filename: string;
   path: string;
   url: string;
-  thumbnail_url: string | null;
+  thumbnail_url?: string | null;
   is_primary: boolean;
   position: number;
 }
@@ -399,26 +401,19 @@ export default function ProductForm({
     if (!confirm("¿Estás seguro de eliminar esta imagen?")) return;
 
     try {
-      const response = await fetch(`/api/products/media/${mediaId}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
+      const response = await fetchWithAuth(`/api/products/media/${mediaId}`, {
+        method: "DELETE",
       });
 
       if (response.ok) {
         setMediaList(prev => prev.filter(m => m.id !== mediaId));
       } else {
-        setToast({ type: "error", message: "Error al eliminar la imagen." });
+        setToast({ type: "error", message: await readProductError(response, "Error al eliminar el archivo.") });
       }
     } catch (error) {
       console.error("Error deleting media:", error);
       setToast({ type: "error", message: "Error al eliminar la imagen." });
     }
-  };
-
-  const getMediaUrl = (media: ProductMedia) => {
-    if (!media.url) return "/placeholder.png";
-    if (media.url.startsWith("http")) return media.url;
-    return media.url;
   };
 
   // -- Handlers --
@@ -542,10 +537,6 @@ export default function ProductForm({
 
       if (coverImage) {
         payload.append('image', coverImage);
-      } else if (coverPreview === null && product?.thumbnail_url) {
-         if (editing) {
-              payload.append('delete_image', 'true');
-         }
       }
 
       if (process.env.NODE_ENV === "development") console.log("Sending payload (FormData)");
@@ -598,10 +589,10 @@ export default function ProductForm({
 
       // Handle Media Upload
       if (selectedFiles.length > 0) {
-        setUploadProgress("Subiendo imágenes...");
         let uploaded = 0;
         try {
           for (const file of selectedFiles) {
+            setUploadProgress(`Procesando archivo ${uploaded + 1} de ${selectedFiles.length}…`);
             const mediaFormData = new FormData();
             mediaFormData.append("file", file);
             const mediaResponse = await fetchWithAuth(`/api/products/${productId}/media`, {
@@ -676,7 +667,10 @@ export default function ProductForm({
                 onChange={changeCover}
                 disabled={isSubmitting}
                 currentImageUrl={coverPreview}
-                helperText="Formatos: JPG, PNG, WEBP. Máx: 2MB."
+                removeBehavior="clear_selection"
+                accept={IMAGE_ACCEPT}
+                validateFile={validateImageUpload}
+                helperText="JPG, PNG o WebP. Máximo 5 MB."
             />
           </div>
 
@@ -833,7 +827,9 @@ export default function ProductForm({
                 onChange={changeAdditionalFiles}
                 maxFiles={null}
                 disabled={isSubmitting}
-                helperText="Las imágenes adicionales cuentan para el límite de tu plan."
+                accept={`${IMAGE_ACCEPT},${VIDEO_ACCEPT}`}
+                validateFile={(file) => file.type.startsWith("video/") ? validateVideoUpload(file, 10) : validateImageUpload(file)}
+                helperText="Imágenes de hasta 5 MB y videos de hasta 10 MB. Aplica el límite de tu plan."
              />
 
              {/* Existing Media List */}
@@ -841,22 +837,24 @@ export default function ProductForm({
                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
                  {mediaList.map((media) => (
                    <div key={media.id} className="relative group border border-gray-200 rounded-xl overflow-hidden aspect-square bg-gray-50">
-                     <img 
-                       src={getMediaUrl(media)} 
-                       alt={media.filename}
-                       className="w-full h-full object-contain p-2"
-                       onError={(e) => {
-                           console.error("Image load error:", getMediaUrl(media));
-                           (e.target as HTMLImageElement).src = "/placeholder.png";
-                       }}
-                     />
+                     {media.type === "video" && !media.thumbnail_url ? (
+                       <Play aria-label="Video" className="absolute inset-0 m-auto text-gray-500" />
+                     ) : (
+                       <img
+                         src={media.thumbnail_url || media.url || "/placeholder.png"}
+                         alt={media.filename}
+                         loading="lazy"
+                         decoding="async"
+                         className="w-full h-full object-contain p-2"
+                       />
+                     )}
                       <div className="absolute inset-0 bg-black/40 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                         <a 
-                          href={getMediaUrl(media)} 
+                          href={media.url}
                           target="_blank" 
                           rel="noopener noreferrer"
                           className="p-2 bg-white/90 rounded-full text-gray-700 hover:text-blue-600 hover:bg-white transition-colors"
-                           title="Ver imagen"
+                           title="Ver archivo"
                          >
                            <Eye size={16} />
                          </a>
@@ -865,7 +863,7 @@ export default function ProductForm({
                           disabled={isSubmitting}
                           onClick={() => handleDeleteMedia(media.id)}
                           className="p-2 bg-white/90 rounded-full text-gray-700 hover:text-red-600 hover:bg-white transition-colors"
-                          title="Eliminar imagen"
+                          title="Eliminar archivo"
                         >
                           <X size={16} />
                         </button>

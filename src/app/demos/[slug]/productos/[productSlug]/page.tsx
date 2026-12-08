@@ -16,7 +16,7 @@ export default async function DemoProductPage({ params, searchParams }: {
   const id = String(product.id ?? product.slug);
   const cover = product.image || product.thumbnail_url;
   const media = [
-    ...(cover ? [{ type: "image" as const, url: cover }] : []),
+    ...(cover ? [{ type: "image" as const, url: cover, thumbnail_url: product.thumbnail_url }] : []),
     ...(product.media ?? []).filter((item) => item.url !== cover),
   ];
   const initialProduct: ProductDetail = {
@@ -38,7 +38,7 @@ export default async function DemoProductPage({ params, searchParams }: {
       url: item.url,
       path: item.url,
       filename: product.title,
-      thumbnail_url: null,
+      thumbnail_url: item.thumbnail_url,
       is_primary: index === 0,
       position: index,
     })),

@@ -116,7 +116,7 @@ export default function SimilarProductsPage() {
                   id={String(product.id)}
                   title={product.title}
                   price={product.price}
-                  image={product.thumbnail_url || ""}
+                  image={product.thumbnail_url || product.image || ""}
                   minOrder="1 pieza"
                   slug={product.slug}
                   rating={Number(product.average_rating || 0)}

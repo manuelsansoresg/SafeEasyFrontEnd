@@ -1,5 +1,6 @@
 "use client";
 
+import { validateImageUpload } from "@/lib/mediaUpload";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -72,17 +73,8 @@ const sectionSuggestions = [
   "Especialidades",
 ] as const;
 
-const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
-const maxImageSize = 8 * 1024 * 1024;
-
 function validateImage(file: File) {
-  if (!allowedImageTypes.has(file.type)) {
-    return "La imagen debe ser JPG, PNG o WebP.";
-  }
-  if (file.size > maxImageSize) {
-    return "La imagen no puede superar 8 MB.";
-  }
-  return null;
+  return validateImageUpload(file, 8);
 }
 
 function money(value: number | null) {
@@ -194,11 +186,14 @@ export function MenuWizard() {
   useEffect(() => {
     return () => {
       if (coverPreview?.startsWith("blob:")) URL.revokeObjectURL(coverPreview);
-      if (dishImagePreview?.startsWith("blob:")) {
-        URL.revokeObjectURL(dishImagePreview);
-      }
     };
-  }, [coverPreview, dishImagePreview]);
+  }, [coverPreview]);
+
+  useEffect(() => {
+    return () => {
+      if (dishImagePreview?.startsWith("blob:")) URL.revokeObjectURL(dishImagePreview);
+    };
+  }, [dishImagePreview]);
 
   const applyMenuToForm = (value: Menu) => {
     setMenu(value);

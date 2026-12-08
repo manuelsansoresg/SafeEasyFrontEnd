@@ -157,7 +157,7 @@ export default function FavoritesPage() {
             id={String(product.id)}
             title={product.title}
             price={product.price}
-            image={product.image || product.thumbnail_url || ""}
+            image={product.thumbnail_url || product.image || ""}
             slug={product.slug || "#"}
             rating={product.average_rating}
             supplier={product.supplier}

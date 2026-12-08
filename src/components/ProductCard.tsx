@@ -48,23 +48,8 @@ export function ProductCard({
   const { isFavorite, toggleFavorite } = useFavoritesStore();
   const requireAuth = useRequireAuth();
   const isFav = isFavorite(id);
-  const [imgError, setImgError] = useState(false);
-  const [retryCount, setRetryCount] = useState(0);
+  const [failedImage, setFailedImage] = useState<string | null>(null);
   const [toast, setToast] = useState<null | { type: "success" | "error" | "info"; message: string }>(null);
-
-  useEffect(() => {
-    setImgError(false);
-    setRetryCount(0);
-  }, [image]);
-
-  useEffect(() => {
-    if (!imgError || retryCount >= 3) return;
-    const timer = window.setTimeout(() => {
-      setImgError(false);
-      setRetryCount((c) => c + 1);
-    }, 1000 * (retryCount + 1));
-    return () => window.clearTimeout(timer);
-  }, [imgError, retryCount]);
 
   useEffect(() => {
     if (!toast) return;
@@ -113,11 +98,6 @@ export function ProductCard({
   const operationLabels = isProperty ? getPropertyOperationLabels(propertyOperationType) : null;
   const displayPrice = (typeof price === 'number' ? price : 0).toLocaleString(isProperty ? 'es-MX' : 'en-US', { useGrouping: isProperty, maximumFractionDigits: 0 });
 
-  const handleImgError = () => {
-    console.warn(`[ProductCard] Image load failed for "${title}":`, getImageUrl(image));
-    setImgError(true);
-  };
-
   return (
     <div className="group block h-full relative supplier-surface-card bg-[var(--supplier-card-background,#ffffff)] rounded-[2rem] overflow-hidden transition-all duration-500 hover:shadow-[0_20px_40px_-15px_color-mix(in_srgb,var(--supplier-shadow,#004e28)_20%,transparent)] hover:-translate-y-2">
       {/* Image Container - Premium Aspect Ratio */}
@@ -143,13 +123,15 @@ export function ProductCard({
             onClick={handleCardClick}
             className="block w-full h-full relative"
         >
-            {image && !imgError ? (
+            {image && image !== failedImage ? (
             <img 
-                key={`${image}-${retryCount}`}
+                key={image}
+                loading="lazy"
+                decoding="async"
                 src={getImageUrl(image)} 
                 alt={title} 
                 className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-in-out"
-                onError={handleImgError}
+                onError={() => setFailedImage(image)}
             />
             ) : (
             <div className="w-full h-full flex items-center justify-center text-gray-300 supplier-surface-page bg-[var(--supplier-page-background,#f2f3f4)]">

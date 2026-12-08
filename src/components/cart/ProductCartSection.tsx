@@ -957,7 +957,7 @@ export default function ProductCartSection() {
                                 className="group flex min-w-0 gap-4 rounded-xl outline-none transition-colors hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-primary/40"
                               >
                                 <div className="w-16 h-16 rounded-xl border border-gray-100 bg-gray-50 overflow-hidden shrink-0">
-                                  <img src={buildImageUrl(img)} alt="" className="w-full h-full object-cover" />
+                                  <img src={buildImageUrl(img)} loading="lazy" decoding="async" alt="" className="w-full h-full object-cover" />
                                 </div>
                                 <div className="min-w-0 py-0.5">
                                   <p className="font-semibold text-gray-900 truncate transition-colors group-hover:text-[#004e28]">

@@ -12,6 +12,7 @@ export interface Product {
   category_id: number;
   subcategory_id: number;
   slug: string;
+  image?: string | null;
   thumbnail_url?: string | null;
   average_rating?: number;
   sales_count?: number;
@@ -83,7 +84,8 @@ export interface Supplier {
   card_background_color?: string;
   header_background_color?: string;
   header_media_type?: 'image' | 'video';
-  header_video?: string;
+  header_video?: string | null;
+  header_video_thumbnail?: string | null;
   header_image?: string | null;
   primary_color?: string;
   business_hours?: BusinessHour[];

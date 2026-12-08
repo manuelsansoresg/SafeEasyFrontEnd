@@ -1,5 +1,8 @@
 'use client';
 
+import { IMAGE_ACCEPT, VIDEO_ACCEPT, validateImageUpload, validateVideoUpload } from "@/lib/mediaUpload";
+import MediaVideo from "@/components/ui/MediaVideo";
+import { translateMediaError } from "@/lib/errorMessages";
 import { useState, useEffect, useRef } from 'react';
 import { Trash2, Edit2, X, Video, Image as ImageIcon, Loader2, Monitor, Smartphone, Lightbulb, Camera, Scan, Type, ChevronDown } from 'lucide-react';
 import FileUpload from '@/components/ui/FileUpload';
@@ -52,6 +55,7 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
   // New State for Media Type Toggle
   const [activeTab, setActiveTab] = useState<'image' | 'video'>('image');
   const [headerVideo, setHeaderVideo] = useState<File | null>(null);
+  const [savedVideoPoster, setSavedVideoPoster] = useState<string | null>(null);
   const [savedVideoUrl, setSavedVideoUrl] = useState<string | null>(null);
   const [isVideoLoading, setIsVideoLoading] = useState(false);
   const [isDeletingVideo, setIsDeletingVideo] = useState(false);
@@ -144,6 +148,7 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
     const data = toRecord(root?.data) ?? toRecord(root?.supplier) ?? root;
     return {
       headerMediaType: typeof data?.header_media_type === "string" ? data.header_media_type : null,
+      videoPoster: typeof data?.header_video_thumbnail === "string" ? data.header_video_thumbnail : null,
       headerVideo: typeof data?.header_video === "string" ? data.header_video : null,
     };
   };
@@ -176,13 +181,14 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
         const carouselItems = parseCarouselItems(data);
         setItems(carouselItems);
 
-        const { headerMediaType, headerVideo } = parseSupplierHeader(data);
+        const { headerMediaType, headerVideo, videoPoster } = parseSupplierHeader(data);
         if (headerMediaType === 'video') {
           setActiveTab('video');
         } else if (headerMediaType === 'image') {
           setActiveTab('image');
         }
         setSavedVideoUrl(headerVideo);
+        setSavedVideoPoster(videoPoster);
         return;
       }
     } catch (e) {
@@ -247,26 +253,6 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
         const formData = new FormData();
         formData.append('header_media_type', 'video');
         formData.append('header_video', headerVideo);
-        // Redundant field for backend compatibility (same pattern as StepSupplier)
-        formData.append('header_media', headerVideo);
-
-        const debugEntries: Array<{ key: string; value: unknown }> = [];
-        formData.forEach((v, k) => {
-            if (v instanceof File) {
-                debugEntries.push({
-                    key: k,
-                    value: {
-                        name: v.name,
-                        type: v.type,
-                        size: v.size,
-                    },
-                });
-            } else {
-                debugEntries.push({ key: k, value: v });
-            }
-        });
-        console.debug("[StepCarousel] Video Upload FormData debug", debugEntries);
-
         const res = await fetchWithAuth(`/api/suppliers/${supplierId}`, {
             method: 'PUT',
             body: formData
@@ -274,7 +260,9 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
         
         if (res.ok) {
             const data = await res.json();
-            setSavedVideoUrl(data.header_video);
+            const { headerVideo, videoPoster } = parseSupplierHeader(data);
+            setSavedVideoUrl(headerVideo);
+            setSavedVideoPoster(videoPoster);
             setHeaderVideo(null); // Clear file input
             // Optionally fetchItems to refresh everything
             await fetchItems();
@@ -316,7 +304,7 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
                 errorMessage = errorData.message;
             }
 
-            throw new Error(errorMessage);
+            throw new Error(translateMediaError(errorMessage));
         }
     } catch (e: unknown) {
         setError(e instanceof Error ? e.message : "Error al subir video");
@@ -349,6 +337,7 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
       }
 
       setSavedVideoUrl(null);
+      setSavedVideoPoster(null);
       setHeaderVideo(null);
       await fetchItems();
       onSaved?.();
@@ -377,13 +366,6 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
   };
 
   const handleImageChange = (file: File | null) => {
-    if (file) {
-      // Validate file size (e.g., 4MB limit)
-      if (file.size > 4 * 1024 * 1024) {
-        setError("La imagen es demasiado grande. El tamaño máximo permitido es 4MB.");
-        return;
-      }
-    }
     setImage(file);
     if (file) setError(null);
   };
@@ -478,7 +460,7 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
           const textError = await res.text().catch(() => null);
           if (textError) errorMessage = textError;
         }
-        throw new Error(errorMessage);
+        throw new Error(translateMediaError(errorMessage));
       }
 
       const savedPayload: unknown = await res.json().catch(() => null);
@@ -590,8 +572,9 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
                     label={savedVideoUrl ? "Cambiar Video Actual" : "Subir Video"}
                     value={headerVideo}
                     onChange={setHeaderVideo}
-                    accept="video/*"
-                    helperText="Formatos recomendados: MP4, WEBM. Máximo 10MB. Duración sugerida: 8 a 15 segundos."
+                    accept={VIDEO_ACCEPT}
+                    validateFile={(file) => validateVideoUpload(file, 20)}
+                    helperText="MP4, MOV o WebM. Máximo 20 MB. Duración sugerida: 8 a 15 segundos."
                 />
                 
                 {savedVideoUrl && !headerVideo && (
@@ -611,9 +594,10 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
                             Eliminar video
                           </button>
                         </div>
-                        <video 
-                            src={getImageUrl(savedVideoUrl)} 
-                            controls 
+                        <MediaVideo
+                            key={savedVideoUrl}
+                            src={getImageUrl(savedVideoUrl)}
+                            poster={savedVideoPoster ? getImageUrl(savedVideoPoster) : undefined}
                             className="w-full max-h-64 rounded-lg bg-black object-contain"
                         />
                     </div>
@@ -658,7 +642,7 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
                                 <span><strong className="font-semibold text-[#004e28]">Tamaño recomendado:</strong> 2100 × 740 píxeles para una mejor presentación en computadora.</span>
                             </p>
                             <span className="shrink-0 self-start rounded-md bg-white px-2.5 py-1 text-xs font-medium text-[#004e28]">
-                                Máximo 4 MB por imagen
+                                Máximo 5 MB por imagen
                             </span>
                         </div>
                         <details open className="group mt-3 border-t border-[#004e28]/10 pt-1">
@@ -691,13 +675,15 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
                         label={currentImageUrl ? "Cambiar imagen (opcional)" : "Agregar imagen"}
                         value={image}
                         onChange={handleImageChange}
+                        accept={IMAGE_ACCEPT}
+                        validateFile={validateImageUpload}
                         currentImageUrl={currentImageUrl}
                         removeBehavior="clear_selection"
                         disabled={loading}
                         helperText=""
                     />
                     <p className="mt-3 text-xs leading-relaxed text-gray-600">
-                        Formatos permitidos: JPG, PNG o WebP. Tamaño máximo: 4 MB por imagen.
+                        Formatos permitidos: JPG, PNG o WebP. Tamaño máximo: 5 MB por imagen.
                     </p>
                     <p className="mt-2 flex items-start gap-2 text-xs leading-relaxed text-gray-600">
                         <Smartphone size={16} className="mt-0.5 shrink-0 text-[#168e00]" aria-hidden="true" />
