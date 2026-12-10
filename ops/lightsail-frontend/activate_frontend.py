@@ -163,8 +163,8 @@ def wait_expected(sha: str | None, seconds=50) -> bool:
                 local_ok = 200 <= response.status < 400
         except Exception:
             local_ok = False
-        local_sha = fetch_version("http://127.0.0.1:8081/__version") if local_ok else ""
-        public_sha = fetch_version("https://drooopy.com/__version") if local_ok else ""
+        local_sha = fetch_version("http://127.0.0.1:8081/api/deploy-version") if local_ok else ""
+        public_sha = fetch_version("https://drooopy.com/api/deploy-version") if local_ok else ""
         if local_ok and ((sha and local_sha == sha and public_sha == sha) or
                          (sha is None and (not public_sha or local_sha == public_sha))):
             return True
