@@ -112,8 +112,7 @@ def prepare_release(release: Path) -> None:
                 if item == cache and item.resolve() == shared_cache.resolve():
                     subdirs.remove(name)
                     continue
-                if (item.is_relative_to(release / "node_modules") and
-                        not os.path.isabs(os.readlink(item))):
+                if not os.path.isabs(os.readlink(item)):
                     try:
                         item.resolve(strict=True).relative_to(release_root)
                     except (OSError, ValueError):
