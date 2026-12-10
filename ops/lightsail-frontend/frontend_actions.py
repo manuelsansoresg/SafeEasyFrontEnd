@@ -136,7 +136,7 @@ def _check_locked(sha: str) -> None:
     require("activate-drooopy-frontend" in sudo_rules and
             "refresh-drooopy-frontend-env" in sudo_rules,
             "required_limited_sudo_rules_missing")
-    deploy.gate()
+    frontend_resource_gate()
     require(deploy.health("https://drooopy.com/"), "public_frontend_unavailable")
     fetch_exact(sha)
     package = json.loads(git("show", f"{sha}:package.json"))
@@ -149,6 +149,20 @@ def _check_locked(sha: str) -> None:
             "npm_legacy_peer_deps_missing")
     git("cat-file", "-e", f"{sha}:src/app/api/deploy-version/route.ts")
     print(f"check_ok sha={sha} active={Path(active_name).name} {node_info} env=valid", flush=True)
+
+
+def frontend_resource_gate() -> None:
+    available, swap_used = deploy.resources()
+    disk = shutil.disk_usage("/srv/drooopy")
+    require(available >= 1536 * 1024**2, "insufficient_available_memory")
+    # The instance already has 2 GiB of configured swap. A small amount of
+    # resident old pages is normal; build_command stops a build at 1.4 GiB.
+    require(swap_used <= 1024 * 1024**2, "swap_pressure_too_high")
+    require(disk.free >= 15 * 1024**3, "insufficient_disk")
+    require(os.getloadavg()[0] <= 3.0, "cpu_load_too_high")
+    for port in (8080, 3000, 5432):
+        require(deploy.health(f"http://127.0.0.1:{port}/" if port != 5432 else None,
+                              port=port), f"active_service_unavailable_{port}")
 
 
 def run_command(argv: list[str], *, cwd: Path, env: dict[str, str], timeout: int,
