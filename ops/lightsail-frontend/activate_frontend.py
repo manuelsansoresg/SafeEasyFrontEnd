@@ -101,16 +101,30 @@ def prepare_release(release: Path) -> None:
     else:
         shared_cache.mkdir(mode=0o2770)
         cache.symlink_to(shared_cache)
+    release_root = release.resolve(strict=True)
     for directory, subdirs, files in os.walk(release, followlinks=False):
         current = Path(directory)
         if current == release / ".next" / "cache":
             continue
+        for name in list(subdirs):
+            item = current / name
+            if item.is_symlink():
+                if item == cache and item.resolve() == shared_cache.resolve():
+                    subdirs.remove(name)
+                    continue
+                raise RuntimeError("release_directory_symlink_denied")
         os.chown(current, -1, DROOOPY_GID)
         os.chmod(current, 0o750)
         for name in files:
             item = current / name
             if item.is_symlink():
-                raise RuntimeError("release_symlink_denied")
+                if item.parent != release / "node_modules" / ".bin" or os.path.isabs(os.readlink(item)):
+                    raise RuntimeError("release_symlink_denied")
+                try:
+                    item.resolve(strict=True).relative_to(release_root)
+                except (OSError, ValueError):
+                    raise RuntimeError("release_symlink_target_denied") from None
+                continue
             os.chown(item, -1, DROOOPY_GID)
             mode = item.stat().st_mode
             os.chmod(item, 0o750 if mode & 0o111 else 0o640)
