@@ -1,0 +1,129 @@
+name: Frontend Lightsail
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: 'check verifica la preparación; deploy publica la versión'
+        type: choice
+        required: true
+        default: check
+        options:
+          - check
+          - deploy
+
+# No checkout, third-party actions or repository write token is needed.
+permissions: {}
+
+concurrency:
+  group: frontend-lightsail-production
+  cancel-in-progress: false
+
+jobs:
+  frontend:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment:
+      name: production-frontend
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Environment variables are read at step level, after the environment
+      # has been attached. Missing/false AUTO_DEPLOY_ENABLED fails closed.
+      - name: Decide whether to connect
+        id: gate
+        env:
+          AUTO_DEPLOY_ENABLED: ${{ vars.AUTO_DEPLOY_ENABLED }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || "$AUTO_DEPLOY_ENABLED" == true ]]; then
+            echo 'enabled=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'enabled=false' >> "$GITHUB_OUTPUT"
+            echo '### Despliegue automático desactivado' >> "$GITHUB_STEP_SUMMARY"
+            echo 'No se abrió conexión SSH ni se modificó Lightsail. Completar la preparación antes de activar AUTO_DEPLOY_ENABLED.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Validate deployment configuration
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          LIGHTSAIL_HOST: ${{ vars.LIGHTSAIL_HOST }}
+          LIGHTSAIL_PORT: ${{ vars.LIGHTSAIL_PORT }}
+          LIGHTSAIL_USER: ${{ vars.LIGHTSAIL_USER }}
+          FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+          SSH_PRIVATE_KEY: ${{ secrets.LIGHTSAIL_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.LIGHTSAIL_SSH_KNOWN_HOSTS }}
+        run: |
+          for name in LIGHTSAIL_HOST LIGHTSAIL_PORT LIGHTSAIL_USER FRONTEND_URL SSH_PRIVATE_KEY SSH_KNOWN_HOSTS; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Falta configurar $name en production-frontend."
+              exit 1
+            fi
+          done
+          [[ "$LIGHTSAIL_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          [[ "$LIGHTSAIL_PORT" =~ ^[0-9]{1,5}$ ]]
+          (( 10#$LIGHTSAIL_PORT >= 1 && 10#$LIGHTSAIL_PORT <= 65535 ))
+          [[ "$LIGHTSAIL_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          [[ "$FRONTEND_URL" == https://drooopy.com ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Run the frontend deployment entrypoint
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          LIGHTSAIL_HOST: ${{ vars.LIGHTSAIL_HOST }}
+          LIGHTSAIL_PORT: ${{ vars.LIGHTSAIL_PORT }}
+          LIGHTSAIL_USER: ${{ vars.LIGHTSAIL_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.LIGHTSAIL_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.LIGHTSAIL_SSH_KNOWN_HOSTS }}
+          REQUESTED_OPERATION: ${{ inputs.operation }}
+        run: |
+          operation=deploy
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            operation="$REQUESTED_OPERATION"
+          fi
+          case "$operation" in check|deploy) ;; *) exit 1 ;; esac
+
+          umask 077
+          ssh_dir=$(mktemp -d "$RUNNER_TEMP/frontend-ssh.XXXXXX")
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          unset SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
+          ssh-keygen -y -P '' -f "$ssh_dir/key" > /dev/null
+
+          # The server must install and audit this entrypoint first.
+          # No arbitrary shell command or application path comes from inputs.
+          ssh -F /dev/null -T \
+            -i "$ssh_dir/key" -p "$LIGHTSAIL_PORT" \
+            -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o ForwardAgent=no -o ClearAllForwardings=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null \
+            -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+            -o ServerAliveCountMax=10 \
+            "$LIGHTSAIL_USER@$LIGHTSAIL_HOST" \
+            "/usr/local/bin/deploy-drooopy-frontend $operation $GITHUB_SHA"
+
+          if [[ "$operation" == check ]]; then
+            echo '### Comprobación SSH completada; no se solicitó publicar' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Frontend publicado: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Verify the public frontend after deployment
+        if: >-
+          steps.gate.outputs.enabled == 'true' &&
+          (github.event_name == 'push' || inputs.operation == 'deploy')
+        env:
+          FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+        run: |
+          code=$(curl --silent --show-error --location \
+            --proto '=https' --proto-redir '=https' \
+            --connect-timeout 10 --max-time 60 \
+            --retry 3 --retry-delay 5 \
+            --output /dev/null --write-out '%{http_code}' "$FRONTEND_URL/")
+          [[ "$code" == 200 ]] || { echo "::error::El frontend respondió HTTP $code"; exit 1; }
