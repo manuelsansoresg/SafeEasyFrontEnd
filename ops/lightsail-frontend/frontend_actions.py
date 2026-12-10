@@ -257,9 +257,7 @@ def build_release(sha: str, log: Path) -> Path:
                     timeout=1200, log=log)
         require((release / ".next" / "BUILD_ID").is_file(), "missing_next_build_id")
         write_metadata(release, sha, "validated")
-        deploy.preview(["node", str(release / "node_modules/next/dist/bin/next"),
-                        "start", "--hostname", "127.0.0.1", "--port", "3300"],
-                       release, env, "http://127.0.0.1:3300/", expected_sha=sha)
+        preview_frontend(release, env, sha)
         print(f"build_ok sha={sha} release={name}", flush=True)
         return release
     except Exception:
@@ -273,6 +271,30 @@ def build_release(sha: str, log: Path) -> Path:
                            timeout=120, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
             print("npm_cache_cleanup_failed", flush=True)
+
+
+def preview_frontend(release: Path, env: dict[str, str], sha: str) -> None:
+    process = subprocess.Popen(
+        ["node", str(release / "node_modules/next/dist/bin/next"), "start",
+         "--hostname", "127.0.0.1", "--port", "3300"],
+        cwd=release, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    try:
+        url = "http://127.0.0.1:3300/"
+        if not deploy.wait_http(url, 45):
+            raise RuntimeError("preview_health_failed")
+        if not deploy.wait_version(url + "api/deploy-version", sha, 30):
+            raise RuntimeError("preview_version_mismatch")
+    finally:
+        try:
+            os.killpg(process.pid, 15)
+        except ProcessLookupError:
+            pass
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, 9)
 
 
 def wait_job(process: subprocess.Popen[str], timeout: int = 360) -> str:
