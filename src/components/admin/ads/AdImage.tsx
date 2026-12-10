@@ -5,7 +5,7 @@ import { useState } from "react";
 export function resolveAdImage(path?: string | null): string | null {
   if (!path?.trim()) return null;
   try {
-    const base = (process.env.NEXT_PUBLIC_API_BASE_URL || "https://drooopy.com/api").replace(/\/+$/, "");
+    const base = (process.env.NEXT_PUBLIC_API_BASE_URL || "/api").replace(/\/+$/, "");
     const origin = typeof window === "undefined" ? "https://drooopy.com" : window.location.origin;
     const api = new URL(`${base}/`, origin);
     const url = /^https?:\/\//i.test(path) || path.startsWith("//")

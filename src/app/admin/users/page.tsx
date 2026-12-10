@@ -52,7 +52,7 @@ const unwrapUsers = (data: unknown): User[] => {
 };
 
 const apiUrl = (path: string) => {
-  const base = process.env.NEXT_PUBLIC_API_BASE_URL || "https://drooopy.com/api";
+  const base = process.env.NEXT_PUBLIC_API_BASE_URL || "/api";
   return `${base.replace(/\/$/, "")}${path}`;
 };
 

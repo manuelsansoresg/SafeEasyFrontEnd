@@ -92,7 +92,7 @@ export function AdsCarousel({ enableNavigation = true }: AdsCarouselProps) {
   const computeImageUrl = (path?: string | null) => {
     if (!path) return null;
     if (path.startsWith("http://") || path.startsWith("https://")) return path;
-    const base = process.env.NEXT_PUBLIC_API_BASE_URL || "https://drooopy.com/api";
+    const base = process.env.NEXT_PUBLIC_API_BASE_URL || "/api";
     // Normalize base URL to remove trailing slashes
     const baseUrl = base.replace(/\/+$/, "");
     // Ensure path starts with slash

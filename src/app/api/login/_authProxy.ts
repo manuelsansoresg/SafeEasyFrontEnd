@@ -95,7 +95,8 @@ const ensureAuthApiRoot = (baseUrl: string) => {
 const getBaseUrlCandidates = () => {
   const internal = ensureAuthApiRoot(process.env.API_INTERNAL_URL || "");
   const publicUrl = ensureAuthApiRoot(process.env.NEXT_PUBLIC_API_BASE_URL || "");
-  const candidates = [internal, publicUrl];
+  if (internal) return [internal];
+  const candidates = [publicUrl];
   const usesExplicitLocalBackend =
     process.env.NODE_ENV !== "production" &&
     [internal, publicUrl].some((candidate) => {
@@ -112,7 +113,7 @@ const getBaseUrlCandidates = () => {
   }
 
   if (!usesExplicitLocalBackend) {
-    candidates.push("https://drooopy.com/api");
+    candidates.push("/api");
   }
   return Array.from(new Set(candidates.filter(Boolean)));
 };
@@ -137,10 +138,9 @@ const shouldTryNextCandidate = (response: Response, responseText: string, hasNex
   return looksLikeHtml404 || [502, 503, 504, 520, 521, 522, 523, 524].includes(response.status);
 };
 
-const buildResponseHeaders = (response: Response, requestHost: string, upstreamBase: string) => {
+const buildResponseHeaders = (response: Response, requestHost: string) => {
   const headers = new Headers({
     "x-auth-proxy-version": AUTH_PROXY_VERSION,
-    "x-auth-proxy-upstream": upstreamBase,
   });
 
   const setCookies = getSetCookieHeaders(response);
@@ -153,8 +153,6 @@ const buildResponseHeaders = (response: Response, requestHost: string, upstreamB
 
 export async function proxyAuthPost(request: NextRequest, options: AuthProxyOptions) {
   const baseUrlCandidates = getBaseUrlCandidates();
-  let lastErrorMessage = "No upstream response";
-
   for (let i = 0; i < baseUrlCandidates.length; i++) {
     const baseUrl = baseUrlCandidates[i]!;
     const targetUrl = `${baseUrl}${options.endpoint}`;
@@ -176,14 +174,10 @@ export async function proxyAuthPost(request: NextRequest, options: AuthProxyOpti
       const data = parseResponseBody(responseText, response.status);
       return NextResponse.json(data, {
         status: response.status,
-        headers: buildResponseHeaders(response, request.nextUrl.hostname, baseUrl),
+        headers: buildResponseHeaders(response, request.nextUrl.hostname),
       });
     } catch (error: unknown) {
-      lastErrorMessage =
-        error && typeof error === "object" && "message" in error && typeof (error as Record<string, unknown>).message === "string"
-          ? String((error as Record<string, unknown>).message)
-          : "Unknown error";
-
+      console.error("[Auth Proxy] Upstream error", error);
       if (!hasNext) break;
     }
   }
@@ -191,10 +185,9 @@ export async function proxyAuthPost(request: NextRequest, options: AuthProxyOpti
   return NextResponse.json(
     {
       error: "Proxy Error",
-      message: lastErrorMessage,
+      message: "No se pudo comunicar con el backend.",
       proxy_version: AUTH_PROXY_VERSION,
-      tried: baseUrlCandidates,
     },
-    { status: 502, headers: { "x-auth-proxy-version": AUTH_PROXY_VERSION, "x-auth-proxy-upstream": "" } },
+    { status: 502, headers: { "x-auth-proxy-version": AUTH_PROXY_VERSION } },
   );
 }

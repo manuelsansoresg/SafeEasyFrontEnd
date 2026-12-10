@@ -3,7 +3,9 @@ import { plansFromPayload } from "@/lib/marketingPlans";
 import type { Plan } from "@/types/subscriptions";
 import type { AgendaService } from "@/types/agenda";
 
-const publicApiBases = () => Array.from(new Set([getApiBaseUrl(), "https://drooopy.com/api"]));
+// SSR must stay on the configured Lightsail backend. Falling back to the
+// public domain can silently read the old origin before the DNS cutover.
+const publicApiBases = () => [getApiBaseUrl()];
 export const AGENDA_MARKETING_EXAMPLE = { supplierId: 78, serviceId: 18 } as const;
 
 export type AgendaExample = {
@@ -31,7 +33,7 @@ export async function getMarketingPlans(accessCode: string): Promise<Plan[]> {
       });
       if (response.ok) return plansFromPayload(await response.json() as unknown);
     } catch {
-      // A local API can be unavailable while the public API remains reachable.
+      // Keep the page available without borrowing data from another origin.
     }
   }
   return [];
@@ -59,7 +61,7 @@ export async function getAgendaExample(today: string): Promise<AgendaExample> {
       service = services.find((item) => item.id === AGENDA_MARKETING_EXAMPLE.serviceId && item.is_active) ?? null;
       break;
     } catch {
-      // Continue with the public API if the first source is unavailable.
+      // Keep the page available without borrowing data from another origin.
     }
   }
   if (service) for (const base of publicApiBases()) {

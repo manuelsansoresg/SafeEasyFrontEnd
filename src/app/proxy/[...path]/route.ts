@@ -33,7 +33,7 @@ const getBaseUrl = () => {
     return ensureApiRootPath(publicUrl);
   }
 
-  return "https://drooopy.com/api";
+  return "/api";
 };
 
 const BASE_URL = getBaseUrl();

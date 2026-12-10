@@ -86,6 +86,7 @@ function backendCandidates(): BackendCandidate[] {
         "internal",
       );
     }
+    return candidates;
   }
 
   const publicUrl = sanitizeBaseUrl(
@@ -110,7 +111,7 @@ function backendCandidates(): BackendCandidate[] {
 
   pushCandidate(
     candidates,
-    "https://drooopy.com/api",
+    "/api",
     "fallback",
   );
 

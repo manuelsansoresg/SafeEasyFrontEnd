@@ -113,7 +113,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
     set({ isInboxConnecting: true, inboxAuthKey: authKey });
 
-    const rawApiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "https://drooopy.com/api";
+    const rawApiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "/api";
     const explicitWsUrl = process.env.NEXT_PUBLIC_WS_URL;
 
     let wsUrl = "";
@@ -125,7 +125,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const apiBase = rawApiBase.startsWith("/")
         ? typeof window !== "undefined"
           ? `${window.location.origin}${rawApiBase}`
-          : "https://drooopy.com/api"
+          : "/api"
         : rawApiBase;
 
       try {
@@ -315,7 +315,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
     set({ isConnecting: true });
 
-    const rawApiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "https://drooopy.com/api";
+    const rawApiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "/api";
     const explicitWsUrl = process.env.NEXT_PUBLIC_WS_URL;
     
     let wsUrl = "";
@@ -329,7 +329,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         rawApiBase.startsWith("/")
           ? typeof window !== "undefined"
             ? `${window.location.origin}${rawApiBase}`
-            : "https://drooopy.com/api"
+            : "/api"
           : rawApiBase;
       try {
           const base = new URL(apiBase);

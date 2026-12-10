@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { SupplierService } from "@/types/services";
 
 const DEFAULT_SITE_URL = "https://drooopy.com";
-const DEFAULT_API_BASE_URL = "https://drooopy.com/api";
+const DEFAULT_API_BASE_URL = "/api";
 
 export const SITE_NAME = "Drooopy";
 export const SITE_DESCRIPTION =

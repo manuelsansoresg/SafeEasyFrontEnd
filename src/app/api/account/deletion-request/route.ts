@@ -6,7 +6,7 @@ const getBaseUrl = () => {
   const publicUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "");
   if (publicUrl) return publicUrl;
   if (process.env.NODE_ENV !== "production") return "http://localhost:8000";
-  return "https://drooopy.com/api";
+  return "/api";
 };
 
 export async function POST(request: NextRequest) {

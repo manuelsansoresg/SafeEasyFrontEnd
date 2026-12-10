@@ -39,7 +39,7 @@ export function getTrustedAssetUrl(url: string | null | undefined) {
     if (parsed.protocol !== "https:") return "";
     return hasAllowedHost(parsed.hostname, TRUSTED_ASSET_HOSTS) ? parsed.toString() : "";
   } catch {
-    const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "https://drooopy.com/api";
+    const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "/api";
     return `${apiBase.replace(/\/$/, "")}${url.startsWith("/") ? "" : "/"}${url}`;
   }
 }

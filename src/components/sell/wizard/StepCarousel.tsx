@@ -209,7 +209,7 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
     if (path.startsWith('http') || path.startsWith('data:')) return path;
     
     // Use the env var or fallback
-    const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || 'https://drooopy.com/api').replace(/\/$/, '');
+    const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || '/api').replace(/\/$/, '');
     
     // Remove leading slash for consistency
     let cleanPath = path.startsWith('/') ? path.substring(1) : path;

@@ -245,7 +245,7 @@ function Carousel({ images }: { images: CarouselImage[] }) {
     const getImageUrl = (path: string) => {
       if (!path) return "/placeholder.png";
       if (path.startsWith('http')) return path;
-      const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || 'https://drooopy.com/api').replace(/\/+$/, '');
+      const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || '/api').replace(/\/+$/, '');
       const cleanPath = path.startsWith('/') ? path : `/${path}`;
       return `${baseUrl}${cleanPath}`.replace(/([^:])\/{2,}/g, '$1/');
     };
@@ -1112,7 +1112,7 @@ export default function SupplierPage({ initialSupplier, initialProducts, publicP
   const getImageUrl = (path: string | null) => {
     if (!path) return "/placeholder.png";
     if (path.startsWith('http')) return path;
-    const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || 'https://drooopy.com/api').replace(/\/+$/, '');
+    const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || '/api').replace(/\/+$/, '');
     const cleanPath = path.startsWith('/') ? path : `/${path}`;
     return `${baseUrl}${cleanPath}`.replace(/([^:])\/{2,}/g, '$1/');
   };

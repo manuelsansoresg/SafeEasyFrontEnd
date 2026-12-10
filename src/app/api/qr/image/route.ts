@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 function buildBackendUrl(path: string): string {
-  const raw = process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "https://drooopy.com/api";
+  const raw = process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "/api";
   const base = raw.replace(/\/api\/?$/, "").replace(/\/$/, "");
   return `${base}/api${path.startsWith("/") ? path : `/${path}`}`;
 }

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL || 'https://drooopy.com/api').replace(/\/$/, '');
+const serverBase = process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_BASE_URL || '/api';
+const BASE_URL = (serverBase.startsWith('/') ? '/api' : serverBase)
+  .replace(/\/+$/, '')
+  .replace(/\/api$/, '');
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
   const { path } = await params;

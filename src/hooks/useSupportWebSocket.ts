@@ -18,7 +18,7 @@ const cleanToken = (token?: string | null) =>
 
 const buildSupportWsUrl = (conversationId: string, token: string) => {
   const explicitWsUrl = process.env.NEXT_PUBLIC_WS_URL;
-  const rawApiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "https://drooopy.com/api";
+  const rawApiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "/api";
   const encodedConversationId = encodeURIComponent(conversationId);
   const encodedToken = encodeURIComponent(token);
 

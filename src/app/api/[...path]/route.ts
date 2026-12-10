@@ -134,6 +134,8 @@ function backendCandidates(): BackendCandidate[] {
       withApiSuffix(internal),
       "API_INTERNAL_URL con /api",
     );
+    // A private deployment must never fail over to the public production API.
+    return candidates;
   }
 
   // El frontend y FastAPI pueden vivir en el mismo servidor.
@@ -169,7 +171,7 @@ function backendCandidates(): BackendCandidate[] {
 
   addCandidate(
     candidates,
-    "https://drooopy.com/api",
+    "/api",
     "fallback público",
   );
 
@@ -492,7 +494,6 @@ async function proxyRequest(request: NextRequest) {
       }
 
       const responseHeaders = copyResponseHeaders(response);
-      responseHeaders.set("x-next-proxy-upstream", candidate.baseUrl);
 
       if (
         isMercadoPagoCallbackPath(request.nextUrl.pathname) &&

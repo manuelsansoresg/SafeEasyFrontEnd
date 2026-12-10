@@ -1,6 +1,6 @@
 import type { LegalDocument, LegalSectionType } from "@/services/legalService";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "https://drooopy.com/api";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "/api";
 
 export async function getActiveLegalDocument(sectionType: LegalSectionType): Promise<LegalDocument | null> {
   try {

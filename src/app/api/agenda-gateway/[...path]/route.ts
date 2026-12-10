@@ -36,6 +36,7 @@ function backendCandidates() {
 
   if (internal) {
     candidates.push(ensureApiRootPath(internal));
+    return candidates;
   }
 
   if (publicUrl && !publicUrl.startsWith("/")) {
@@ -49,7 +50,7 @@ function backendCandidates() {
     );
   }
 
-  candidates.push("https://drooopy.com/api");
+  candidates.push("/api");
 
   return Array.from(new Set(candidates));
 }
