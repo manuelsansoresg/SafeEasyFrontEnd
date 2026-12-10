@@ -396,6 +396,12 @@ function normalizeBackendPath(pathname: string) {
   const isFacebookImportEndpoint =
     segments[0] === "integrations" && segments[1] === "facebook";
 
+  // Advertising routers register /ads/public and supplier ad collections
+  // without a trailing slash, with redirect_slashes disabled in FastAPI.
+  const isAdsEndpoint =
+    segments[0] === "ads" ||
+    (segments[0] === "suppliers" && segments[1] === "me" && segments[2] === "ads");
+
   // El alta pública de prospectos está registrada sin slash final.
   const isPublicLeadsEndpoint =
     segments.length === 2 &&
@@ -411,6 +417,7 @@ function normalizeBackendPath(pathname: string) {
     isMenuOrderEndpoint ||
     isAgendaEndpoint ||
     isFacebookImportEndpoint ||
+    isAdsEndpoint ||
     isPublicLeadsEndpoint
   ) {
     return relativePath.replace(/\/+$/, "");

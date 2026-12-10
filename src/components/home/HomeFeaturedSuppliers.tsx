@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import Image from "next/image";
+import { ImageWithFallback } from "@/components/ui/ImageWithFallback";
 import Link from "next/link";
 import { CheckCircle, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { getActiveBusinessTypes, getFeaturedSuppliers, type FeaturedSupplier } from "@/services/homeService";
@@ -119,10 +119,11 @@ export function HomeFeaturedSuppliers({ businessTypeSlug, initialSuppliers = [] 
                 >
                   <div className={`relative h-24 md:h-48 w-full ${supplier.logo ? "bg-white" : "bg-gray-200"}`}>
                     {supplier.logo ? (
-                      <Image
+                      <ImageWithFallback
                         src={supplier.logo}
                         alt={supplier.name}
                         fill
+                        sizes="(max-width: 767px) 45vw, 33vw"
                         className="object-contain p-4 md:p-6"
                       />
                     ) : (
@@ -135,10 +136,11 @@ export function HomeFeaturedSuppliers({ businessTypeSlug, initialSuppliers = [] 
                   <div className="p-3 md:p-4 flex items-center gap-2 md:gap-4 flex-1">
                     <div className="w-8 h-8 md:w-12 md:h-12 rounded-full border border-gray-100 overflow-hidden relative flex-shrink-0 bg-white shadow-sm">
                         {supplier.logo ? (
-                             <Image
+                             <ImageWithFallback
                                 src={supplier.logo}
                                 alt={supplier.name}
                                 fill
+                                sizes="(max-width: 767px) 32px, 48px"
                                 className="object-contain p-0.5 md:p-1"
                               />
                         ) : (

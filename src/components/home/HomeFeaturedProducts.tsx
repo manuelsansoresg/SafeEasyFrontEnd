@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import Image from "next/image";
+import { ImageWithFallback } from "@/components/ui/ImageWithFallback";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { getActiveBusinessTypes, getFeaturedProducts, FeaturedProduct } from "@/services/homeService";
@@ -123,7 +123,7 @@ export function HomeFeaturedProducts({ businessTypeSlug, initialProducts = [] }:
                 >
                   <div className="relative aspect-[4/3] w-full bg-gray-50">
                     {product.image ? (
-                      <Image
+                      <ImageWithFallback
                         src={product.image}
                         sizes="(max-width: 767px) 45vw, 33vw"
                         alt={product.title}
