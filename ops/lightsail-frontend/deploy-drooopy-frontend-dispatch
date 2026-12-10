@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""Forced SSH command: reject every request outside the workflow interface."""
+
+import os
+import re
+import sys
+
+original = os.environ.get("SSH_ORIGINAL_COMMAND", "")
+match = re.fullmatch(
+    r"/usr/local/bin/deploy-drooopy-frontend (check|deploy) ([0-9a-f]{40})",
+    original,
+)
+if not match:
+    print("frontend deployment command denied", file=sys.stderr)
+    raise SystemExit(2)
+
+os.execv("/usr/local/bin/deploy-drooopy-frontend", [
+    "deploy-drooopy-frontend", match.group(1), match.group(2),
+])

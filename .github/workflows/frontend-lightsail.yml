@@ -121,9 +121,22 @@ jobs:
         env:
           FRONTEND_URL: ${{ vars.FRONTEND_URL }}
         run: |
-          code=$(curl --silent --show-error --location \
+          for path in / /login /api/business-types /api/backend/business-types; do
+            code=$(curl --silent --show-error --location \
+              --proto '=https' --proto-redir '=https' \
+              --connect-timeout 10 --max-time 60 \
+              --retry 3 --retry-delay 5 \
+              --output /dev/null --write-out '%{http_code}' "$FRONTEND_URL$path")
+            [[ "$code" == 200 ]] || { echo "::error::${path} respondió HTTP $code"; exit 1; }
+          done
+          served_sha=$(curl --silent --show-error --fail --location \
             --proto '=https' --proto-redir '=https' \
+            --header 'Cache-Control: no-cache' \
             --connect-timeout 10 --max-time 60 \
             --retry 3 --retry-delay 5 \
-            --output /dev/null --write-out '%{http_code}' "$FRONTEND_URL/")
-          [[ "$code" == 200 ]] || { echo "::error::El frontend respondió HTTP $code"; exit 1; }
+            "$FRONTEND_URL/__version?expected=$GITHUB_SHA" |
+            python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])')
+          [[ "$served_sha" == "$GITHUB_SHA" ]] || {
+            echo "::error::El sitio sirve $served_sha; se esperaba $GITHUB_SHA"
+            exit 1
+          }

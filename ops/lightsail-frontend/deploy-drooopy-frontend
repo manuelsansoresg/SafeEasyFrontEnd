@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""Validate the fixed GitHub Actions interface before crossing to deploy user."""
+
+import os
+import re
+import sys
+
+if (len(sys.argv) != 3 or sys.argv[1] not in ("check", "deploy")
+        or not re.fullmatch(r"[0-9a-f]{40}", sys.argv[2])):
+    print("expected: deploy-drooopy-frontend {check|deploy} <40-character-sha>",
+          file=sys.stderr)
+    raise SystemExit(2)
+
+os.umask(0o077)
+os.execv("/usr/bin/sudo", [
+    "sudo", "-n", "-u", "frontend-deployer", "/usr/bin/python3",
+    "/opt/drooopy-deploy/frontend_actions.py", sys.argv[1], sys.argv[2],
+])

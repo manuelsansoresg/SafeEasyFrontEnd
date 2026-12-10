@@ -1,0 +1,3 @@
+drooopy-actions ALL=(frontend-deployer) NOPASSWD: /usr/bin/python3 /opt/drooopy-deploy/frontend_actions.py *
+frontend-deployer ALL=(root) NOPASSWD: /usr/local/sbin/activate-drooopy-frontend *
+frontend-deployer ALL=(root) NOPASSWD: /usr/local/sbin/refresh-drooopy-frontend-env

@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/bin/python3 /opt/drooopy-deploy/activate_frontend.py --rollback

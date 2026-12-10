@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+install -o root -g frontend-deploy -m 640 /etc/drooopy/frontend.env /etc/drooopy-frontend-actions.env

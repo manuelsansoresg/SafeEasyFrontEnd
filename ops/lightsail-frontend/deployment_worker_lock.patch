@@ -1,0 +1,15 @@
+--- a/drooopy_deploy.py
++++ b/drooopy_deploy.py
+@@
+ def process(job):
++    kind, _ = REPOS[job["repo"]]
++    if kind != "frontend":
++        return _process_locked(job)
++    lock_path = Path("/srv/drooopy/frontend-actions/deploy.lock")
++    with lock_path.open("a") as lock:
++        fcntl.flock(lock, fcntl.LOCK_EX)
++        return _process_locked(job)
++
++
++def _process_locked(job):
+     kind, _ = REPOS[job["repo"]]
