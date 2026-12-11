@@ -10,6 +10,14 @@ El backend FastAPI, PostgreSQL, S3, DNS y Cloudflare quedan fuera del despliegue
 El servicio Next existente sigue usando Nginx, HTTPS, las rutas `/api`,
 `/api/backend` y `/api/ws/`.
 
+El primer `check` controlado pasó en el run `48723174194`; el primer deploy
+controlado pasó en el run `48723210724` y publicó
+`5ae62e4989062f8e2468ab15b7aa5cd075951904`. Se comprobaron directamente contra
+`3.128.210.4` TLS, página, login, ambas APIs, `/deploy-version`, assets JS/CSS y
+una imagen optimizada desde S3. Después de esas verificaciones,
+`AUTO_DEPLOY_ENABLED` quedó en `true`. El SHA servido se consulta en
+`https://drooopy.com/deploy-version/`.
+
 ## Rutas y procesos en el servidor
 
 - Instancia: Lightsail `drooopy-web`, `ubuntu@3.128.210.4`.
@@ -27,6 +35,11 @@ El servicio Next existente sigue usando Nginx, HTTPS, las rutas `/api`,
 - El drop-in `/etc/systemd/system/drooopy-frontend.service.d/staging.conf`
   permite escribir en `/srv/drooopy/shared` para que la caché de cada release
   sobreviva a la limpieza. No apunta a una release concreta.
+- La allowlist activa está en
+  `/etc/systemd/system/drooopy-frontend.service.d/zz-s3-egress.conf`; la genera
+  `/usr/local/sbin/refresh-drooopy-frontend-s3-egress` desde el JSON oficial de
+  AWS. El timer y el servicio se llaman `drooopy-frontend-s3-egress.timer` y
+  `drooopy-frontend-s3-egress.service`.
 - Los assets `/_next/static/` de las últimas versiones se sirven desde
   `/var/www/drooopy-static/`. El recolector conserva assets de la versión activa
   y las dos anteriores.
@@ -68,7 +81,7 @@ Variables del entorno GitHub `production-frontend`:
 | `LIGHTSAIL_PORT` | `22` |
 | `LIGHTSAIL_USER` | `drooopy-actions` |
 | `FRONTEND_URL` | `https://drooopy.com` |
-| `AUTO_DEPLOY_ENABLED` | Mantener `false` hasta concluir la publicación y sus comprobaciones |
+| `AUTO_DEPLOY_ENABLED` | `true`, habilitado tras check, deploy y verificaciones directas |
 
 Secretos del mismo entorno: `LIGHTSAIL_SSH_PRIVATE_KEY` y
 `LIGHTSAIL_SSH_KNOWN_HOSTS`. No se guardan llaves ni credenciales en el
@@ -92,7 +105,9 @@ repositorio o en los registros.
    mueve la caché de runtime a un directorio compartido protegido y cambia
    atómicamente `current`. Después reinicia solo `drooopy-frontend.service`.
 6. Si el proceso o la versión servida no pasan la comprobación, restaura
-   `current`, reinicia solo frontend y verifica la versión anterior.
+   `current`, reinicia solo frontend y verifica la versión anterior. Para
+   releases antiguas que no tienen endpoint de versión, comprueba salud local y
+   pública.
 7. Tras una publicación válida, conserva la versión activa y dos versiones de
    rollback. La limpieza diaria también elimina assets y cachés huérfanos del
    frontend.
@@ -109,9 +124,9 @@ optimizada desde S3. El workflow vuelve a comprobar los endpoints principales y 
 realizan pagos, compras, pedidos ni cambios de datos.
 
 La operación manual se ejecuta desde Actions → Frontend Lightsail → Run
-workflow: primero elegir `check`; después, con ese resultado correcto, ejecutar
-`deploy` para el SHA de `main`. Los pushes a `main` siguen sin publicar mientras
-`AUTO_DEPLOY_ENABLED=false`.
+workflow: `check` comprueba preparación y `deploy` publica el SHA de `main`.
+Los pushes a `main` publican automáticamente mientras
+`AUTO_DEPLOY_ENABLED=true`.
 
 ## Recuperación
 
@@ -133,7 +148,11 @@ al release anterior. No toca el servicio activo.
 
 - Compilación y pruebas: `/srv/drooopy/frontend-actions/logs/`.
 - Historial del worker: `sudo -u deploy python3 /opt/drooopy-deploy/drooopy_deploy.py status`.
-- Backups previos a esta integración: `/opt/drooopy-deploy/backups/<fecha-UTC>/`.
+- Backups timestamped: `/opt/drooopy-deploy/backups/`. La configuración
+  anterior de `staging.conf` está en
+  `/opt/drooopy-deploy/backups/20261211T054500Z-stale-cache-path-fix/`; los
+  helpers previos al verificador de assets están en
+  `/opt/drooopy-deploy/backups/20261211T054608Z-final-image-verifier/`.
 - El script de versiones conserva metadatos `.deploy.json` por SHA en cada
   release.
 
