@@ -200,7 +200,10 @@ def restore(previous: Path) -> None:
     meta = previous / ".deploy.json"
     if meta.is_file():
         previous_sha = json.loads(meta.read_text()).get("sha", "")
-    if not wait_expected(previous_sha or None):
+    # Releases predating the version endpoint cannot prove their SHA over HTTP.
+    # Require the SHA only when that release actually contains the endpoint.
+    has_version_endpoint = (previous / "src/app/api/deploy-version/route.ts").is_file()
+    if not wait_expected(previous_sha if has_version_endpoint else None):
         raise RuntimeError("rollback_health_failed")
 
 
