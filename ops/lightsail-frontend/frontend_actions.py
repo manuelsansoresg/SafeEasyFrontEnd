@@ -334,7 +334,9 @@ def deploy_sha(sha: str) -> None:
     output = wait_job(proc)
     code = proc.wait(timeout=30)
     require(code == 0 and "activation_ok " in output, "activation_failed")
-    require(deploy.active_health("frontend", sha), "local_sha_verification_failed")
+    local_health = deploy.health("http://127.0.0.1:8081/")
+    local_sha = deploy.read_version("http://127.0.0.1:8081/deploy-version")
+    require(local_health and local_sha == sha, "local_sha_verification_failed")
     require(deploy.read_version("https://drooopy.com/deploy-version") == sha,
             "public_sha_verification_failed")
     verify_public_routes(sha)
