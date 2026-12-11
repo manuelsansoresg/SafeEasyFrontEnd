@@ -24,6 +24,9 @@ El servicio Next existente sigue usando Nginx, HTTPS, las rutas `/api`,
   únicamente loopback y los prefijos oficiales de S3 `us-east-1` para optimizar
   imágenes. `drooopy-frontend-s3-egress.timer` actualiza la lista a diario y
   reinicia solo Next si AWS cambia sus prefijos; el backend no se modifica.
+- El drop-in `/etc/systemd/system/drooopy-frontend.service.d/staging.conf`
+  permite escribir en `/srv/drooopy/shared` para que la caché de cada release
+  sobreviva a la limpieza. No apunta a una release concreta.
 - Los assets `/_next/static/` de las últimas versiones se sirven desde
   `/var/www/drooopy-static/`. El recolector conserva assets de la versión activa
   y las dos anteriores.
