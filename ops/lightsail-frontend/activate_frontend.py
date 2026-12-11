@@ -316,7 +316,7 @@ def recovery_self_test() -> None:
                               "copy_assets": lambda _release: None,
                               "prepare_release": lambda _release: None,
                               "run": lambda *args, timeout=45: None,
-                              "wait_expected": lambda value, seconds=50: value == old_sha})
+                              "wait_expected": lambda value, seconds=50: value in (None, old_sha)})
             try:
                 activate(new_sha, new_name)
             except RuntimeError as exc:
