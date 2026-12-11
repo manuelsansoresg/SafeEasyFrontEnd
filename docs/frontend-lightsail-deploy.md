@@ -20,6 +20,10 @@ El servicio Next existente sigue usando Nginx, HTTPS, las rutas `/api`,
   `npm start` en `127.0.0.1:3000`.
 - Nginx público conserva los puertos 80/443 y reenvía al Nginx interno en
   `127.0.0.1:8081`; este conserva FastAPI y WebSockets.
+- El frontend conserva el bloqueo de salida por defecto de systemd y permite
+  únicamente loopback y los prefijos oficiales de S3 `us-east-1` para optimizar
+  imágenes. `drooopy-frontend-s3-egress.timer` actualiza la lista a diario y
+  reinicia solo Next si AWS cambia sus prefijos; el backend no se modifica.
 - Los assets `/_next/static/` de las últimas versiones se sirven desde
   `/var/www/drooopy-static/`. El recolector conserva assets de la versión activa
   y las dos anteriores.
@@ -97,7 +101,7 @@ La activación usa un reinicio breve de Next; no promete cero interrupciones.
 
 El helper verifica SHA activo local y público, `/`, `/login`,
 `/api/business-types`, `/api/backend/business-types`, assets JS/CSS y una imagen
-optimizada. El workflow vuelve a comprobar esos endpoints y compara
+optimizada desde S3. El workflow vuelve a comprobar los endpoints principales y compara
 `/deploy-version` con el SHA solicitado. Las comprobaciones son lecturas GET; no
 realizan pagos, compras, pedidos ni cambios de datos.
 

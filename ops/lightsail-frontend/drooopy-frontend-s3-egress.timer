@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh Drooopy frontend S3 egress prefixes daily
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=2h
+Persistent=true
+Unit=drooopy-frontend-s3-egress.service
+
+[Install]
+WantedBy=timers.target

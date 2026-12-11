@@ -376,7 +376,7 @@ def verify_public_routes(sha: str) -> None:
     parsed = urlparse(image)
     query = parse_qs(parsed.query)
     query["w"] = ["640"]
-    query["q"] = ["40"]
+    query["q"] = ["75"]
     image_url = urlunparse(parsed._replace(query=urlencode(query, doseq=True)))
     request = urllib.request.Request(urljoin("https://drooopy.com", image_url),
                                     headers={"User-Agent": "curl/8.5.0"})
