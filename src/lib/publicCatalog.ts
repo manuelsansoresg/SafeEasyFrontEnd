@@ -30,7 +30,9 @@ export const getPublicService = cache(async (id: string) => {
   const service = await readPublicApi<SupplierService>(`/services/${encodeURIComponent(id)}`);
   if (!service || service.is_active === false || service.is_agenda_only === true) return null;
   const supplier = await readPublicApi<SeoSupplier>(`/suppliers/${service.supplier_id}`);
-  return supplier?.is_active === true && supplier.is_directory === true ? service : null;
+  // Public services also belong to stores and Negocio Plus suppliers. Directory
+  // membership is not required; the service endpoint enforces public access.
+  return supplier?.is_active === true ? service : null;
 });
 
 // FastAPI exposes categories through its paginated list, without a slug detail route.
