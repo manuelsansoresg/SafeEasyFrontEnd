@@ -147,7 +147,7 @@ def _check_locked(sha: str) -> None:
             "unexpected_build_cache_cleanup")
     require("legacy-peer-deps=true" in git("show", f"{sha}:.npmrc"),
             "npm_legacy_peer_deps_missing")
-    git("cat-file", "-e", f"{sha}:src/app/api/deploy-version/route.ts")
+    git("cat-file", "-e", f"{sha}:src/app/deploy-version/route.ts")
     print(f"check_ok sha={sha} active={Path(active_name).name} {node_info} env=valid", flush=True)
 
 
@@ -284,7 +284,7 @@ def preview_frontend(release: Path, env: dict[str, str], sha: str) -> None:
         url = "http://127.0.0.1:3300/"
         if not deploy.wait_http(url, 45):
             raise RuntimeError("preview_health_failed")
-        if not deploy.wait_version(url + "api/deploy-version", sha, 30):
+        if not deploy.wait_version(url + "deploy-version", sha, 30):
             raise RuntimeError("preview_version_mismatch")
     finally:
         try:
@@ -319,8 +319,8 @@ def deploy_sha(sha: str) -> None:
     lock_file = LOCK.open("a")
     fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
     check(sha, lock_held=True)
-    active_sha = deploy.read_version("http://127.0.0.1:8081/api/deploy-version")
-    if active_sha == sha and deploy.read_version("https://drooopy.com/api/deploy-version") == sha:
+    active_sha = deploy.read_version("http://127.0.0.1:8081/deploy-version")
+    if active_sha == sha and deploy.read_version("https://drooopy.com/deploy-version") == sha:
         print(f"already_active sha={sha}", flush=True)
         return
     log_dir = ROOT / "logs"
@@ -335,7 +335,7 @@ def deploy_sha(sha: str) -> None:
     code = proc.wait(timeout=30)
     require(code == 0 and "activation_ok " in output, "activation_failed")
     require(deploy.active_health("frontend", sha), "local_sha_verification_failed")
-    require(deploy.read_version("https://drooopy.com/api/deploy-version") == sha,
+    require(deploy.read_version("https://drooopy.com/deploy-version") == sha,
             "public_sha_verification_failed")
     verify_public_routes(sha)
     print(f"deploy_ok sha={sha} release={release.name} log={log}", flush=True)
@@ -353,7 +353,7 @@ def verify_public_routes(sha: str) -> None:
             elif route.startswith("/api"):
                 require(response.headers.get_content_type() == "application/json",
                         f"api_content_type_invalid_{route}")
-    version = deploy.read_version("https://drooopy.com/api/deploy-version")
+    version = deploy.read_version("https://drooopy.com/deploy-version")
     require(version == sha, "public_version_mismatch")
     request = urllib.request.Request("https://drooopy.com/",
                                     headers={"User-Agent": "curl/8.5.0"})

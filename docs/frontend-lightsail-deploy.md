@@ -80,7 +80,7 @@ repositorio o en los registros.
    cada build. Los límites de tiempo y memoria detienen un build que pueda
    agotar los recursos.
 4. Next inicia temporalmente en un puerto de comprobación. La ruta dinámica
-   `/api/deploy-version` lee el SHA de `.deploy.json` y no permite caché.
+   `/deploy-version` lee el SHA de `.deploy.json` y no permite caché.
 5. El activador root vuelve a comprobar `main`, copia los assets estáticos,
    mueve la caché de runtime a un directorio compartido protegido y cambia
    atómicamente `current`. Después reinicia solo `drooopy-frontend.service`.
@@ -98,7 +98,7 @@ La activación usa un reinicio breve de Next; no promete cero interrupciones.
 El helper verifica SHA activo local y público, `/`, `/login`,
 `/api/business-types`, `/api/backend/business-types`, assets JS/CSS y una imagen
 optimizada. El workflow vuelve a comprobar esos endpoints y compara
-`/api/deploy-version` con el SHA solicitado. Las comprobaciones son lecturas GET; no
+`/deploy-version` con el SHA solicitado. Las comprobaciones son lecturas GET; no
 realizan pagos, compras, pedidos ni cambios de datos.
 
 La operación manual se ejecuta desde Actions → Frontend Lightsail → Run

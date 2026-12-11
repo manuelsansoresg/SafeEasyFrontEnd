@@ -184,8 +184,8 @@ def wait_expected(sha: str | None, seconds=50) -> bool:
                 local_ok = 200 <= response.status < 400
         except Exception:
             local_ok = False
-        local_sha = fetch_version("http://127.0.0.1:8081/api/deploy-version") if local_ok else ""
-        public_sha = fetch_version("https://drooopy.com/api/deploy-version") if local_ok else ""
+        local_sha = fetch_version("http://127.0.0.1:8081/deploy-version") if local_ok else ""
+        public_sha = fetch_version("https://drooopy.com/deploy-version") if local_ok else ""
         if local_ok and ((sha and local_sha == sha and public_sha == sha) or
                          (sha is None and (not public_sha or local_sha == public_sha))):
             return True
@@ -202,7 +202,7 @@ def restore(previous: Path) -> None:
         previous_sha = json.loads(meta.read_text()).get("sha", "")
     # Releases predating the version endpoint cannot prove their SHA over HTTP.
     # Require the SHA only when that release actually contains the endpoint.
-    has_version_endpoint = (previous / "src/app/api/deploy-version/route.ts").is_file()
+    has_version_endpoint = (previous / "src/app/deploy-version/route.ts").is_file()
     if not wait_expected(previous_sha if has_version_endpoint else None):
         raise RuntimeError("rollback_health_failed")
 

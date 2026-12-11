@@ -134,7 +134,7 @@ jobs:
             --header 'Cache-Control: no-cache' \
             --connect-timeout 10 --max-time 60 \
             --retry 3 --retry-delay 5 \
-            "$FRONTEND_URL/api/deploy-version?expected=$GITHUB_SHA" |
+            "$FRONTEND_URL/deploy-version?expected=$GITHUB_SHA" |
             python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])')
           [[ "$served_sha" == "$GITHUB_SHA" ]] || {
             echo "::error::El sitio sirve $served_sha; se esperaba $GITHUB_SHA"
