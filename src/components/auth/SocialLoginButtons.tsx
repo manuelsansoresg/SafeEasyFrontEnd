@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import FacebookLogin from "react-facebook-login/dist/facebook-login-render-props";
 import { Facebook } from "lucide-react";
-import { useGoogleLogin } from "@react-oauth/google";
+import { GoogleOAuthProvider, useGoogleLogin } from "@react-oauth/google";
 
 export interface SocialLoginPayload {
   provider: "google" | "facebook";
@@ -15,6 +15,7 @@ export interface SocialLoginPayload {
 }
 
 interface SocialLoginButtonsProps {
+  googleClientId: string;
   facebookClientId: string;
   onSocialLogin: (payload: SocialLoginPayload) => void;
   onError: (message: string) => void;
@@ -52,13 +53,7 @@ const subscribeToProtocol = () => () => {};
 const isHttps = () => window.location.protocol === "https:";
 const serverIsHttps = () => false;
 
-export default function SocialLoginButtons({
-  facebookClientId,
-  onSocialLogin,
-  onError,
-  disabled = false,
-}: SocialLoginButtonsProps) {
-  const facebookAvailable = useSyncExternalStore(subscribeToProtocol, isHttps, serverIsHttps);
+function GoogleLoginButton({ onSocialLogin, onError, disabled }: Pick<SocialLoginButtonsProps, "onSocialLogin" | "onError" | "disabled">) {
   const handleGoogleLogin = useGoogleLogin({
     scope: "openid profile email",
     onSuccess: async (tokenResponse) => {
@@ -93,6 +88,22 @@ export default function SocialLoginButtons({
     },
   });
 
+  return (
+    <button type="button" onClick={() => handleGoogleLogin()} className={buttonClassName} disabled={disabled}>
+      <GoogleIcon />
+      <span>Acceder con Google</span>
+    </button>
+  );
+}
+
+export default function SocialLoginButtons({
+  googleClientId,
+  facebookClientId,
+  onSocialLogin,
+  onError,
+  disabled = false,
+}: SocialLoginButtonsProps) {
+  const facebookAvailable = useSyncExternalStore(subscribeToProtocol, isHttps, serverIsHttps);
   const handleFacebookResponse = (response: any) => {
     if (response.accessToken) {
       onSocialLogin({
@@ -114,12 +125,13 @@ export default function SocialLoginButtons({
 
   return (
     <div className="mt-6 grid grid-cols-1 gap-3">
-      <button type="button" onClick={() => handleGoogleLogin()} className={buttonClassName} disabled={disabled}>
-        <GoogleIcon />
-        <span>Acceder con Google</span>
-      </button>
+      {googleClientId && (
+        <GoogleOAuthProvider clientId={googleClientId}>
+          <GoogleLoginButton onSocialLogin={onSocialLogin} onError={onError} disabled={disabled} />
+        </GoogleOAuthProvider>
+      )}
 
-      {facebookAvailable ? (
+      {facebookClientId && (facebookAvailable ? (
         <FacebookLogin
         appId={facebookClientId}
         autoLoad={false}
@@ -152,7 +164,7 @@ export default function SocialLoginButtons({
             Para acceder con Facebook, abre el sitio mediante HTTPS.
           </p>
         </div>
-      )}
+      ))}
     </div>
   );
 }

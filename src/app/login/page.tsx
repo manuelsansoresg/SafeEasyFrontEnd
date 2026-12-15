@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/store/useAuthStore";
 import { Loader2, AlertCircle, Eye, EyeOff, CheckCircle, X, ShieldAlert } from "lucide-react";
-import { GoogleOAuthProvider } from "@react-oauth/google";
 import SocialLoginButtons, { SocialLoginPayload } from "@/components/auth/SocialLoginButtons";
 import { sanitizeInternalRedirect } from "@/lib/authRedirect";
 
@@ -506,7 +505,8 @@ export default function LoginPage() {
           </div>
         </form>
 
-        <div className="mt-6">
+        {(GOOGLE_CLIENT_ID || FACEBOOK_CLIENT_ID) && (
+          <div className="mt-6">
             <div className="relative">
                 <div className="absolute inset-0 flex items-center">
                     <div className="w-full border-t border-gray-300" />
@@ -518,15 +518,15 @@ export default function LoginPage() {
                 </div>
             </div>
 
-            <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-              <SocialLoginButtons
-                facebookClientId={FACEBOOK_CLIENT_ID}
-                onSocialLogin={(payload: SocialLoginPayload) => handleSocialLogin(payload)}
-                onError={setError}
-                disabled={isLoading}
-              />
-            </GoogleOAuthProvider>
-        </div>
+            <SocialLoginButtons
+              googleClientId={GOOGLE_CLIENT_ID}
+              facebookClientId={FACEBOOK_CLIENT_ID}
+              onSocialLogin={(payload: SocialLoginPayload) => handleSocialLogin(payload)}
+              onError={setError}
+              disabled={isLoading}
+            />
+          </div>
+        )}
       </div>
     </div>
     </>
