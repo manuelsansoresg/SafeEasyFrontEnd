@@ -80,8 +80,9 @@ const retrySummary={...summary,can_retry_payment:true,retry_strategy:'reuse_exis
 const retryResponse=()=>({booking_id:7,payment_intent_id:12,preference_id:'existing',checkout_url:'https://www.mercadopago.com.mx/checkout/v1/redirect?pref_id=existing',amount:'10.00',currency:'MXN',expires_at:new Date(Date.now()+3600000).toISOString(),strategy:'reuse_existing_checkout'});
 const drain=async()=>{for(let i=0;i<20;i++)await settle();};
 test('clic real en reintento espera autorización y usa token invitado sin duplicar reserva',async()=>{
-  const calls=[];globalThis.__panelFetch=async(url,options)=>{calls.push({url,options});return Response.json(retryResponse());};const view=host(false,Retry,retrySummary);
-  try{let tree=view.render();const button=find(tree,node=>node.type==='button');button.props.onClick();button.props.onClick();await drain();assert.equal(calls.length,1);assert.equal(calls[0].url,'/proxy/public/agenda/bookings/7/payments/retry?management_token=guest-token');assert.deepEqual(Object.keys(JSON.parse(calls[0].options.body)),['idempotency_key']);assert.deepEqual(globalThis.__panelRedirects,[retryResponse().checkout_url]);}finally{view.unmount();}
+  const calls=[];let requestStarted;const started=new Promise(resolve=>requestStarted=resolve);
+  globalThis.__panelFetch=async(url,options)=>{calls.push({url,options});requestStarted();return Response.json(retryResponse());};const view=host(false,Retry,retrySummary);
+  try{let tree=view.render();const button=find(tree,node=>node.type==='button');button.props.onClick();button.props.onClick();await Promise.race([started,new Promise((_,reject)=>setTimeout(()=>reject(new Error('La petición de reintento no comenzó')),5000))]);await drain();assert.equal(calls.length,1);assert.equal(calls[0].url,'/proxy/public/agenda/bookings/7/payments/retry?management_token=guest-token');assert.deepEqual(Object.keys(JSON.parse(calls[0].options.body)),['idempotency_key']);assert.deepEqual(globalThis.__panelRedirects,[retryResponse().checkout_url]);}finally{view.unmount();}
 });
 for(const code of ['payment_pending','payment_already_confirmed'])test(`botón real bloqueado por 409 ${code} no redirige`,async()=>{
   globalThis.__panelFetch=async()=>Response.json({detail:{code,message:'PRIVATE'}},{status:409});const view=host(false,Retry,retrySummary);

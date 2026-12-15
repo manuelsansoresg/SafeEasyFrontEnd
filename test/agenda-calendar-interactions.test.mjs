@@ -27,7 +27,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const { createRoot } = await import('react-dom/client');
 const { default: Requests } = await import('../src/components/agenda/AgendaRescheduleRequestsModal.tsx');
 const { useProviderAgenda } = await import('../src/hooks/useProviderAgenda.ts');
-const { dateInZone } = await import('../src/lib/agendaCalendar.ts');
+const { dateInZone, shiftDay } = await import('../src/lib/agendaCalendar.ts');
 const flush = async () => { await act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); }); };
 const booking = { id: 125, supplier_id: 7, service_id: 10, customer_name: 'Cliente de prueba', start_at: '2026-10-22T16:00:00Z', end_at: '2026-10-22T17:00:00Z', status: 'confirmed', created_at: '2026-10-18T16:30:00Z', updated_at: '2026-10-18T16:30:00Z', finance_version: 2, provider_notes: null };
 const row = { id: 15, booking_id: 125, status: 'pending', requested_start_at: '2026-10-24T18:00:00Z', reason: 'Necesito cambiar de horario', created_at: '2026-10-18T16:30:00Z', updated_at: '2026-10-18T16:30:00Z', response_note: null };
@@ -178,7 +178,7 @@ test('navegación rápida aborta la petición previa y evita sobrescritura por r
   mockAgenda({ listResponse: (url, options) => new Promise(resolve => waiting.push({ url, options, resolve })) });
   const root = await mount(Harness, {}); assert(waiting.length);
   const first = waiting[0];
-  await act(async () => state.setDate('2026-12-14')); await flush();
+  await act(async () => state.setDate(shiftDay(state.date, 7))); await flush();
   const latest = waiting.at(-1); assert.notEqual(latest, first); assert(first.options.signal.aborted);
   await act(async () => { latest.resolve(Response.json([{ ...booking, id: 999 }])); }); await flush();
   await act(async () => { first.resolve(Response.json([{ ...booking, id: 111 }])); }); await flush();
