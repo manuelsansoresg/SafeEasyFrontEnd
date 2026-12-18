@@ -15,6 +15,7 @@ interface StepCarouselProps {
   onNext: () => void;
   onSaved?: () => void;
   compact?: boolean;
+  autoSaveMedia?: boolean;
 }
 
 interface CarouselItem {
@@ -45,7 +46,7 @@ const isRecentCarouselSubmission = (key: string) => {
   return carouselSubmissionsInFlight.has(key) || (recentCarouselSubmissions.get(key) ?? 0) > now;
 };
 
-export default function StepCarousel({ supplierId, slug, token, onSaved, compact = false }: StepCarouselProps) {
+export default function StepCarousel({ supplierId, slug, token, onSaved, compact = false, autoSaveMedia = false }: StepCarouselProps) {
   const submitInFlightRef = useRef(false);
   const [items, setItems] = useState<CarouselItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -224,25 +225,28 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
   };
 
   const handleTabChange = async (tab: 'image' | 'video') => {
+    if (tab === activeTab) return;
+    const previousTab = activeTab;
     setActiveTab(tab);
-    // Update preference immediately
+    setError(null);
     try {
         const formData = new FormData();
         formData.append('header_media_type', tab);
         
-        await fetchWithAuth(`/api/suppliers/${supplierId}`, {
+        const response = await fetchWithAuth(`/api/suppliers/${supplierId}`, {
             method: 'PUT',
             body: formData
         });
+        if (!response.ok) throw new Error('No se pudo cambiar el tipo de encabezado.');
         onSaved?.();
     } catch (e) {
+        setActiveTab(previousTab);
+        setError(e instanceof Error ? e.message : 'No se pudo cambiar el tipo de encabezado.');
         console.warn("Error updating media type preference", e);
     }
   };
 
-  const handleVideoSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!headerVideo) return;
+  const saveVideo = async (file: File) => {
     if (submitInFlightRef.current) return;
 
     submitInFlightRef.current = true;
@@ -252,14 +256,14 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
     try {
         const formData = new FormData();
         formData.append('header_media_type', 'video');
-        formData.append('header_video', headerVideo);
+        formData.append('header_video', file);
         const res = await fetchWithAuth(`/api/suppliers/${supplierId}`, {
             method: 'PUT',
             body: formData
         });
         
         if (res.ok) {
-            const data = await res.json();
+            const data = await res.json().catch(() => null);
             const { headerVideo, videoPoster } = parseSupplierHeader(data);
             setSavedVideoUrl(headerVideo);
             setSavedVideoPoster(videoPoster);
@@ -312,6 +316,16 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
         submitInFlightRef.current = false;
         setIsVideoLoading(false);
     }
+  };
+
+  const handleVideoSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (headerVideo) void saveVideo(headerVideo);
+  };
+
+  const handleVideoChange = (file: File | null) => {
+    setHeaderVideo(file);
+    if (file && autoSaveMedia) void saveVideo(file);
   };
 
   const handleDeleteHeaderVideo = async () => {
@@ -367,24 +381,19 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
 
   const handleImageChange = (file: File | null) => {
     setImage(file);
-    if (file) setError(null);
+    if (file) {
+      setError(null);
+      if (autoSaveMedia) void saveImage(file, editingId);
+    }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const editingItem = editingId ? items.find((item) => item.id === editingId) : null;
-    const hasCurrentImage = Boolean(editingItem && pickCarouselImageUrl(editingItem));
-
-    if (!image && !hasCurrentImage) {
-      setError("Selecciona una imagen para continuar.");
-      return;
-    }
-    if (!image) {
-      setError("Selecciona una nueva imagen para guardar el cambio.");
+  const saveImage = async (file: File, itemId: number | null) => {
+    if (!itemId && items.length >= 3) {
+      setError("Solo puedes subir hasta 3 imágenes.");
       return;
     }
 
-    const submissionKey = getCarouselSubmissionKey(supplierId, editingId, image);
+    const submissionKey = getCarouselSubmissionKey(supplierId, itemId, file);
     if (isRecentCarouselSubmission(submissionKey)) {
       setError("Esta imagen ya se está procesando. Espera un momento antes de volver a intentarlo.");
       return;
@@ -400,27 +409,25 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
 
     try {
       const formData = new FormData();
-      if (image) {
-        formData.append('image', image);
-      }
+      formData.append('image', file);
 
-      const url = editingId 
-        ? `/api/suppliers/carousel/${editingId}`
+      const url = itemId
+        ? `/api/suppliers/carousel/${itemId}`
         : `/api/suppliers/${supplierId}/carousel`;
       
-      const method = editingId ? 'PUT' : 'POST';
+      const method = itemId ? 'PUT' : 'POST';
 
       const res = await fetchWithAuth(url, {
         method: method,
         body: formData,
         headers: {
-          "X-Idempotency-Key": `carousel-${supplierId}-${editingId ?? "new"}-${image.size}-${image.lastModified}`,
+          "X-Idempotency-Key": `carousel-${supplierId}-${itemId ?? "new"}-${file.size}-${file.lastModified}`,
         },
         retryOnAuthFailure: false,
       });
 
       if (!res.ok) {
-        let errorMessage = `Error al ${editingId ? 'actualizar' : 'crear'} elemento`;
+        let errorMessage = `Error al ${itemId ? 'actualizar' : 'crear'} elemento`;
         try {
           const errorData = await res.json();
           console.warn("Error response data:", errorData);
@@ -467,8 +474,8 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
       const savedItems = parseCarouselItems(savedPayload);
       if (savedItems.length > 0) {
         setItems((prev) => {
-          if (editingId) {
-            return prev.map((item) => (item.id === editingId ? { ...item, ...savedItems[0] } : item));
+          if (itemId) {
+            return prev.map((item) => (item.id === itemId ? { ...item, ...savedItems[0] } : item));
           }
           const exists = prev.some((item) => item.id === savedItems[0].id);
           return exists ? prev : [...prev, savedItems[0]].slice(0, 3);
@@ -495,6 +502,12 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
       submitInFlightRef.current = false;
       setLoading(false);
     }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (image) void saveImage(image, editingId);
+    else setError("Selecciona una imagen para continuar.");
   };
 
   const handleDelete = async (itemId: number) => {
@@ -528,10 +541,12 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
       </div>
       
       {/* Type Toggle */}
+      {autoSaveMedia && (loading || isVideoLoading) && <p role="status" className="mb-3 flex items-center gap-2 text-sm font-medium text-[#004e28]"><Loader2 size={16} className="animate-spin" />{isVideoLoading ? "Guardando video…" : "Guardando imagen…"}</p>}
       <div className="mb-8 flex justify-center">
         <div className={`rounded-xl bg-gray-100 p-1 ${compact ? "grid w-full grid-cols-2" : "grid w-full grid-cols-2 sm:inline-flex sm:w-auto"}`}>
             <button
-                onClick={() => handleTabChange('video')}
+                onClick={() => void handleTabChange('video')}
+                disabled={loading || isVideoLoading}
                 className={`flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-medium transition-all ${compact ? "px-2" : "px-2 sm:px-6"} ${
                     activeTab === 'video'
                         ? 'bg-white text-primary shadow-sm'
@@ -542,7 +557,8 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
                 {compact ? "Video" : "Usar video"}
             </button>
             <button
-                onClick={() => handleTabChange('image')}
+                onClick={() => void handleTabChange('image')}
+                disabled={loading || isVideoLoading}
                 className={`flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg py-2.5 text-sm font-medium transition-all ${compact ? "px-2" : "px-2 sm:px-6"} ${
                     activeTab === 'image'
                         ? 'bg-white text-primary shadow-sm'
@@ -571,7 +587,8 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
                 <FileUpload
                     label={savedVideoUrl ? "Cambiar Video Actual" : "Subir Video"}
                     value={headerVideo}
-                    onChange={setHeaderVideo}
+                    onChange={handleVideoChange}
+                    disabled={isVideoLoading}
                     accept={VIDEO_ACCEPT}
                     validateFile={(file) => validateVideoUpload(file, 20)}
                     helperText="MP4, MOV o WebM. Máximo 20 MB. Duración sugerida: 8 a 15 segundos."
@@ -679,7 +696,7 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
                         validateFile={validateImageUpload}
                         currentImageUrl={currentImageUrl}
                         removeBehavior="clear_selection"
-                        disabled={loading}
+                        disabled={loading || (!editingId && items.length >= 3)}
                         helperText=""
                     />
                     <p className="mt-3 text-xs leading-relaxed text-gray-600">
@@ -766,7 +783,7 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
         </>
       )}
 
-      <div className={`gap-3 border-t border-gray-100 pt-4 ${compact ? "grid grid-cols-1" : "flex flex-col sm:flex-row sm:justify-end"}`}>
+      {!autoSaveMedia && <div className={`gap-3 border-t border-gray-100 pt-4 ${compact ? "grid grid-cols-1" : "flex flex-col sm:flex-row sm:justify-end"}`}>
         {activeTab === 'image' && editingId && (
             <button 
                 type="button"
@@ -786,13 +803,13 @@ export default function StepCarousel({ supplierId, slug, token, onSaved, compact
           {(activeTab === 'video' ? isVideoLoading : loading) ? (
             <>
               <Loader2 className="animate-spin" size={20} />
-              Procesando imagen...
+              {activeTab === 'video' ? 'Procesando video...' : 'Procesando imagen...'}
             </>
           ) : (
             "Guardar"
           )}
         </button>
-      </div>
+      </div>}
     </div>
   );
 }
