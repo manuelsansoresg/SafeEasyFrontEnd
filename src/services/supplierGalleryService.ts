@@ -132,7 +132,7 @@ export const supplierGalleryService = {
     }
     const formData = new FormData();
     for (const image of images) {
-      const error = validateImageUpload(image);
+      const error = validateImageUpload(image, 8);
       if (error) throw new SupplierGalleryRequestError(error, 400);
       formData.append("images", image);
     }

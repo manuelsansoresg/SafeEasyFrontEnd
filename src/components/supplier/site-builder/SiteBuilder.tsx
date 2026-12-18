@@ -20,6 +20,8 @@ import {
   ExternalLink,
   FileText,
   Instagram,
+  Images,
+  BriefcaseBusiness,
   LayoutTemplate,
   Loader2,
   Menu,
@@ -37,6 +39,8 @@ import {
   X,
 } from "lucide-react";
 import StepCarousel from "@/components/sell/wizard/StepCarousel";
+import { DirectoryGalleryEditor, DirectoryServicesEditor } from "@/components/supplier/site-builder/DirectorySections";
+import { useMyDirectorySubscription } from "@/hooks/useMyDirectorySubscription";
 import { loadManagedSupplier } from "@/lib/managedSupplier";
 import { isAdminRole } from "@/lib/currentSupplier";
 import { normalizeThemeColor, resolveSupplierTheme, SUPPLIER_THEME_DEFAULTS } from "@/lib/supplierTheme";
@@ -72,6 +76,8 @@ const NAV_ITEMS: NavItem[] = [
   { id: "contact", label: "Contacto", hint: "Teléfono y correo", icon: Phone, keywords: "teléfono whatsapp correo dirección" },
   { id: "social", label: "Redes sociales", hint: "Perfiles públicos", icon: Instagram, keywords: "facebook instagram twitter x redes" },
   { id: "sections", label: "Secciones", hint: "Visibilidad del portal", icon: Menu, keywords: "secciones visible información mapa galería" },
+  { id: "gallery", label: "Galería", hint: "Fotos del negocio", icon: Images, keywords: "galería fotos imágenes directorio" },
+  { id: "services", label: "Mis servicios", hint: "Servicios del negocio", icon: BriefcaseBusiness, keywords: "servicios catálogo directorio" },
 ];
 
 const DAYS = [
@@ -141,6 +147,7 @@ const readSupplierPayload = (payload: unknown): Partial<SiteBuilderDraft> => {
 export default function SiteBuilder({ supplierId }: { supplierId?: number } = {}) {
   const user = useAuthStore((state) => state.user);
   const token = useAuthStore((state) => state.token);
+  const directoryAccess = useMyDirectorySubscription(supplierId === undefined && Boolean(token));
   const returnPath = supplierId !== undefined ? `/admin/suppliers/${supplierId}` : "/admin/my-company";
   const [savedData, setSavedData] = useState<SiteBuilderDraft | null>(null);
   const [draftData, setDraftData] = useState<SiteBuilderDraft | null>(null);
@@ -320,6 +327,11 @@ export default function SiteBuilder({ supplierId }: { supplierId?: number } = {}
     iframeRef.current?.contentWindow?.location.reload();
   }, [draftData, supplierId]);
 
+  const refreshPreview = useCallback(() => {
+    setPreviewReady(false);
+    iframeRef.current?.contentWindow?.location.reload();
+  }, []);
+
   const handleLogo = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file || !draftData) return;
@@ -381,7 +393,13 @@ export default function SiteBuilder({ supplierId }: { supplierId?: number } = {}
   const slug = String(draftData.slug || draftData.short_name || draftData.name || draftData.id).trim();
   const publicUrl = `/${draftData.is_demo ? "demos" : "empresas"}/${encodeURIComponent(slug)}`;
   const previewUrl = `${publicUrl}?builderPreview=1`;
-  const filteredNav = NAV_ITEMS.filter((item) => `${item.label} ${item.hint} ${item.keywords}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const canEditGallery = supplierId === undefined ? directoryAccess.isDirectory : Boolean(draftData.is_directory);
+  const canEditServices = supplierId === undefined && directoryAccess.isDirectory && directoryAccess.canManageServices;
+  const filteredNav = NAV_ITEMS.filter((item) => {
+    if (item.id === "gallery" && !canEditGallery) return false;
+    if (item.id === "services" && !canEditServices) return false;
+    return `${item.label} ${item.hint} ${item.keywords}`.toLowerCase().includes(query.trim().toLowerCase());
+  });
   const viewport = DEVICE_VIEWPORTS[device];
   const fitScale = previewStageWidth > 0 ? Math.min(1, previewStageWidth / viewport.width) : 1;
   const scale = zoom === "fit" ? fitScale : Number(zoom) / 100;
@@ -440,7 +458,7 @@ export default function SiteBuilder({ supplierId }: { supplierId?: number } = {}
                 </div>
               ) : (
                 <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
-                  <PanelContent section={activeSection} draft={draftData} hours={draftHours} onField={updateField} onHours={setDraftHours} onLogo={handleLogo} uploadingLogo={uploadingLogo} token={token || ""} onHeaderSaved={reloadPublishedData} />
+                  {activeSection === "gallery" && canEditGallery ? <DirectoryGalleryEditor supplierId={draftData.id} ownSupplier={supplierId === undefined} onChanged={refreshPreview} /> : activeSection === "services" && canEditServices ? <DirectoryServicesEditor onChanged={refreshPreview} /> : <PanelContent section={activeSection} draft={draftData} hours={draftHours} onField={updateField} onHours={setDraftHours} onLogo={handleLogo} uploadingLogo={uploadingLogo} token={token || ""} onHeaderSaved={reloadPublishedData} />}
                 </div>
               )}
             </div>

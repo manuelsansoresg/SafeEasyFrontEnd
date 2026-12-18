@@ -17,6 +17,8 @@ export type SiteBuilderSection =
   | "contact"
   | "social"
   | "sections"
+  | "gallery"
+  | "services"
   | "footer";
 
 export type SiteBuilderDevice = "mobile" | "tablet" | "desktop";
