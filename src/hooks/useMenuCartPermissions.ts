@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { menuOrderService } from "@/services/menuOrderService";
-import { readSupplierDirectoryStatusBySlug } from "@/lib/supplierDirectory";
+import { supplierHasDirectorySubscription } from "@/lib/subscriptionAccess";
 import { menuCartKey, useMenuCartHydrated, useMenuCartStore } from "@/store/useMenuCartStore";
 
 type Permission = "enabled" | "catalog" | "unavailable";
@@ -27,11 +27,19 @@ export function useMenuCartPermissions() {
       setPermissions({});
       const result = await Promise.all(identities.map(async ({ key, slug, menuId }) => {
         try {
-          const [settings, isDirectory] = await Promise.all([
-            menuOrderService.publicSettings(slug, menuId),
-            readSupplierDirectoryStatusBySlug(slug),
-          ]);
-          return [key, isDirectory === true ? "catalog" : isDirectory === null ? "unavailable" : settings.orders_enabled_by_plan && settings.accepts_orders
+          const supplierResponse = await fetch(`/api/suppliers/${encodeURIComponent(slug)}`, {
+            cache: "no-store",
+          });
+          if (supplierResponse.status === 404) {
+            useMenuCartStore.getState().clearCart(key);
+            return [key, "unavailable"] as const;
+          }
+          if (!supplierResponse.ok) return [key, "unavailable"] as const;
+          const supplier: unknown = await supplierResponse.json();
+          const isDirectory = supplierHasDirectorySubscription(supplier);
+          if (isDirectory) return [key, "catalog"] as const;
+          const settings = await menuOrderService.publicSettings(slug, menuId);
+          return [key, settings.orders_enabled_by_plan && settings.accepts_orders
             ? "enabled" : settings.orders_enabled_by_plan ? "unavailable" : "catalog"] as const;
         } catch {
           return [key, "unavailable"] as const;

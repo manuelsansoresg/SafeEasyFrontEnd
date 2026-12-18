@@ -21,20 +21,6 @@ const isProd = process.env.NODE_ENV === "production";
 const nextConfig: NextConfig = {
   trailingSlash: true,
   async headers() {
-    const cspReportOnly = [
-      "default-src 'self'",
-      "base-uri 'self'",
-      "object-src 'none'",
-      "frame-ancestors 'self'",
-      "img-src 'self' data: blob: https://drooopy.com https://www.drooopy.com https://drooopy-storage.s3.us-east-1.amazonaws.com https://tile.openstreetmap.org",
-      "media-src 'self' blob: https://drooopy.com https://www.drooopy.com https://drooopy-storage.s3.us-east-1.amazonaws.com",
-      "font-src 'self' data: https://fonts.gstatic.com",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com https://www.googletagmanager.com https://sdk.mercadopago.com",
-      `connect-src 'self' ${isProd ? "" : "http://127.0.0.1:8000 http://localhost:8000"} https://drooopy.com https://www.drooopy.com https://drooopy-storage.s3.us-east-1.amazonaws.com https://maps.googleapis.com https://*.googleapis.com https://*.mercadopago.com https://*.mercadopago.com.mx wss://drooopy.com wss://www.drooopy.com`,
-      "frame-src 'self' https://*.mercadopago.com https://*.mercadopago.com.mx",
-    ].join("; ");
-
     const securityHeaders = [
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -43,7 +29,6 @@ const nextConfig: NextConfig = {
         key: "Permissions-Policy",
         value: "camera=(), microphone=(), geolocation=(self), payment=(self)",
       },
-      { key: "Content-Security-Policy-Report-Only", value: cspReportOnly },
     ];
 
     if (isProd) {
