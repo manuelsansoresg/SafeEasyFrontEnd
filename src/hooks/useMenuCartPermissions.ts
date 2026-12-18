@@ -21,21 +21,27 @@ export function useMenuCartPermissions() {
       const currentRevision = ++revision;
       const identities = Object.values(useMenuCartStore.getState().carts).map((cart) => ({
         key: menuCartKey(cart.supplierId, cart.menuId),
+        supplierId: cart.supplierId,
         slug: cart.supplierSlug,
         menuId: cart.menuId,
       }));
       setPermissions({});
-      const result = await Promise.all(identities.map(async ({ key, slug, menuId }) => {
+      const result = await Promise.all(identities.map(async ({ key, supplierId, slug, menuId }) => {
         try {
-          const supplierResponse = await fetch(`/api/suppliers/${encodeURIComponent(slug)}`, {
+          const supplierResponse = await fetch(`/api/suppliers/?id=${supplierId}&limit=1`, {
             cache: "no-store",
           });
-          if (supplierResponse.status === 404) {
+          if (!supplierResponse.ok) return [key, "unavailable"] as const;
+          const suppliers: unknown = await supplierResponse.json();
+          if (!Array.isArray(suppliers)) return [key, "unavailable"] as const;
+          const supplier = suppliers.find((candidate) =>
+            candidate && typeof candidate === "object" &&
+            Number(candidate.id) === supplierId && candidate.slug === slug,
+          );
+          if (!supplier) {
             useMenuCartStore.getState().clearCart(key);
             return [key, "unavailable"] as const;
           }
-          if (!supplierResponse.ok) return [key, "unavailable"] as const;
-          const supplier: unknown = await supplierResponse.json();
           const isDirectory = supplierHasDirectorySubscription(supplier);
           if (isDirectory) return [key, "catalog"] as const;
           const settings = await menuOrderService.publicSettings(slug, menuId);
