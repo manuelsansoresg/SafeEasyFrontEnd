@@ -1686,7 +1686,7 @@ const contactHref = supplier?.phone
 
       {/* --- PRODUCTS SECTION (Tab Content) --- */}
       {canShowProducts && activeTab === 'products' && (
-      <section id={isDirectory ? "servicios" : "productos"} className={`relative scroll-mt-20 overflow-hidden ${isDirectory ? "supplier-surface-page bg-[var(--supplier-page-background,#f2f3f4)] py-20" : "supplier-surface-page bg-[var(--supplier-page-background,#f2f3f4)] py-24"}`}>
+      <section id="productos" className={`relative scroll-mt-20 overflow-hidden ${isDirectory ? "supplier-surface-page bg-[var(--supplier-page-background,#f2f3f4)] py-20" : "supplier-surface-page bg-[var(--supplier-page-background,#f2f3f4)] py-24"}`}>
         {/* Decorative Background Blob */}
         <div className="absolute top-0 right-0 w-[800px] h-[800px] bg-[var(--supplier-secondary,#004e28)]/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
 
@@ -1694,7 +1694,7 @@ const contactHref = supplier?.phone
             <div className={`flex flex-col md:flex-row items-center justify-between gap-6 ${isDirectory ? "mb-10" : "mb-16"}`}>
                 <div className="max-w-2xl">
                     <h2 className={`${isDirectory ? "text-3xl md:text-4xl" : "text-4xl md:text-5xl"} font-black text-[var(--supplier-heading,#004e28)] mb-4 font-[family-name:var(--font-varela-round)]`}>
-                        {isDirectory ? "Servicios" : catalog.title}
+                        {catalog.title}
                     </h2>
                 </div>
                 
@@ -1706,7 +1706,7 @@ const contactHref = supplier?.phone
                         </div>
                         <input
                             type="text"
-                            placeholder={isDirectory ? "Buscar servicios..." : `Buscar ${catalog.plural}...`}
+                            placeholder={`Buscar ${catalog.plural}...`}
                             value={productSearchQuery}
                             onChange={(event) => {
                               setProductSearchQuery(event.target.value);
@@ -1721,7 +1721,7 @@ const contactHref = supplier?.phone
                                   setProductSearchQuery("");
                                   setPage(1);
                                 }}
-                                aria-label={`Limpiar búsqueda de ${isDirectory ? "servicios" : catalog.plural}`}
+                                aria-label={`Limpiar búsqueda de ${catalog.plural}`}
                                 className="absolute inset-y-0 right-0 pr-3 flex items-center"
                             >
                                 <X className="h-5 w-5 text-gray-400 hover:text-gray-600" />
@@ -1734,8 +1734,8 @@ const contactHref = supplier?.phone
 
             <div className="mb-10 md:mb-12">
               <SupplierCatalogFilters
-                label={isDirectory ? "servicios" : catalog.plural}
-                allLabel={!isDirectory && catalog.isRealEstate ? "Todas" : undefined}
+                label={catalog.plural}
+                allLabel={catalog.isRealEstate ? "Todas" : undefined}
                 categories={productCategories}
                 selectedCategory={selectedProductCategory}
                 selectedSubcategory={selectedProductSubcategory}
@@ -1769,7 +1769,7 @@ const contactHref = supplier?.phone
                         Reintentar Carga
                     </button>
                 </div>
-            ) : !isDirectory && visibleProducts.length === 0 ? (
+            ) : visibleProducts.length === 0 ? (
                 <div className="rounded-[3rem] supplier-surface-card bg-[var(--supplier-card-background,#ffffff)] py-20 text-center shadow-sm">
                     <p className="text-xl font-bold text-gray-400">
                       {productSearchQuery

@@ -88,7 +88,8 @@ export const getPublicSupplierProfile = cache(async (slug: string): Promise<Publ
       ? Promise.resolve(supplier.agenda_enabled)
       : getPublicAgendaAvailability(supplier.id),
   ]);
-  // Public storefronts have a catalog even when the plan limits photo uploads.
-  const canShowProducts = !supplierHasDirectorySubscription(supplier);
+  // Existing published products remain visible when a supplier's current plan
+  // is classified as directory (for example, after a plan change).
+  const canShowProducts = !supplierHasDirectorySubscription(supplier) || products.length > 0;
   return { supplier, services, products, canShowProducts, publicAgendaAvailable };
 });
