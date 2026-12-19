@@ -1818,7 +1818,7 @@ const contactHref = supplier?.phone
       {activeTab === 'main' && (
       <>
         {/* Recommended Carousels */}
-        {!isDirectory ? (
+        {canShowProducts ? (
         <div className="mx-auto max-w-6xl space-y-8 bg-gray-50/30 px-5 py-12 md:px-8">
              <SupplierProductCarousel supplierId={supplier.id} kind="most_searched" title={catalog.isRealEstate ? "Más buscadas" : "Más Buscados"} isRealEstate={catalog.isRealEstate || undefined} />
              {!catalog.isRealEstate && <SupplierProductCarousel supplierId={supplier.id} kind="most_purchased" title="Más Comprados" />}
