@@ -11,7 +11,7 @@ import { useDeliveryAddress } from "@/hooks/useDeliveryAddress";
 import { distanceKmDriving, LatLngLiteral, parseMapLocation } from "@/lib/googleMaps";
 import { getSpanishErrorMessage, translateStockErrorMessage } from "@/lib/errorMessages";
 import { getSafeMercadoPagoUrl } from "@/lib/security";
-import { readSupplierDirectoryStatus } from "@/lib/supplierDirectory";
+import { readProductCatalogOnly } from "@/lib/supplierDirectory";
 import { Loader2, Minus, Plus, ShieldCheck, Trash2 } from "lucide-react";
 
 type ProductLite = {
@@ -38,7 +38,7 @@ type SupplierCart = {
   supplier_user_id: number | null;
   supplier_name: string;
   supplier_is_verified: boolean;
-  is_directory: boolean | null;
+  catalog_only: boolean | null;
   supplier_map_location: LatLngLiteral | null;
   has_store: boolean;
   accepts_delivery: boolean;
@@ -226,7 +226,7 @@ function parseSupplierCarts(data: unknown): SupplierCart[] {
       supplier_user_id: Number.isFinite(supplierUserId) && supplierUserId > 0 ? supplierUserId : null,
       supplier_name: supplierName,
       supplier_is_verified: supplierIsVerified,
-      is_directory: null,
+      catalog_only: null,
       supplier_map_location: supplierMapLoc,
       has_store: hasStore,
       accepts_delivery: hasStore && acceptsDelivery,
@@ -299,7 +299,7 @@ export default function ProductCartSection() {
       const parsed = parseSupplierCarts(data);
       const checked = await Promise.all(parsed.map(async (cart) => ({
         ...cart,
-        is_directory: await readSupplierDirectoryStatus(cart.items[0]?.product?.slug),
+        catalog_only: await readProductCatalogOnly(cart.items[0]?.product?.slug),
       })));
       if (isRedirectingRef.current || isUnmountedRef.current || requestId !== loadRequestRef.current) return;
       setCarts(checked);
@@ -463,7 +463,7 @@ export default function ProductCartSection() {
   const startCheckout = async (supplierId: number) => {
     const supplier = carts.find((c) => c.supplier_id === supplierId) || null;
     if (!supplier) return;
-    if (supplier.is_directory !== false) return;
+    if (supplier.catalog_only !== false) return;
     if (!supplier.accepts_pickup && !supplier.accepts_delivery) {
       setToast({ type: "error", message: "Este proveedor no tiene métodos de entrega disponibles por el momento." });
       return;
@@ -634,7 +634,7 @@ export default function ProductCartSection() {
         setToast({ type: "error", message: "No se encontró el proveedor de este carrito." });
         return;
       }
-      if (await readSupplierDirectoryStatus(selectedSupplier.items[0]?.product?.slug) !== false) {
+      if (await readProductCatalogOnly(selectedSupplier.items[0]?.product?.slug) !== false) {
         setToast({ type: "info", message: "Este negocio actualmente funciona como catálogo." });
         return;
       }
@@ -792,9 +792,9 @@ export default function ProductCartSection() {
         ) : (
           <div className="space-y-6">
             {carts.map((c) => {
-              if (c.is_directory !== false) return <div key={c.supplier_id} className="rounded-2xl bg-white p-5 shadow-sm">
+              if (c.catalog_only !== false) return <div key={c.supplier_id} className="rounded-2xl bg-white p-5 shadow-sm">
                 <h3 className="font-bold text-[#004e28]">{c.supplier_name}</h3>
-                <p className="mt-2 text-sm text-gray-600">{c.is_directory ? "Este negocio actualmente funciona como catálogo." : "Consultando disponibilidad de compra."}</p>
+                <p className="mt-2 text-sm text-gray-600">{c.catalog_only ? "Este negocio actualmente funciona como catálogo." : "Consultando disponibilidad de compra."}</p>
                 <div className="mt-4 space-y-2">{c.items.map((item) => <p key={item.id} className="text-sm text-gray-700">{item.product?.title ?? "Producto"} · {item.quantity}</p>)}</div>
               </div>;
               const supplierSubtotal = c.items.reduce((sum, it) => {

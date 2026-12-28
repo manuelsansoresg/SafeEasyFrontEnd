@@ -117,6 +117,30 @@ export const supplierHasDirectorySubscription = (supplier: unknown) => {
   return candidates.some(isDirectorySubscription);
 };
 
+function readOptionalBoolean(value: unknown) {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value === 1 ? true : value === 0 ? false : undefined;
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (["true", "1", "yes", "si", "sí"].includes(normalized)) return true;
+    if (["false", "0", "no"].includes(normalized)) return false;
+  }
+  return undefined;
+}
+
+export const productStoreFlag = (product: unknown) => {
+  const record = asRecord(product);
+  return readOptionalBoolean(record?.has_store) ??
+    readOptionalBoolean(record?.supplier_has_store) ??
+    readOptionalBoolean(asRecord(record?.supplier)?.has_store);
+};
+
+// Published products can belong to an enabled store with a directory profile.
+export const productIsCatalogOnly = (product: unknown) => {
+  const store = productStoreFlag(product);
+  return store === undefined ? supplierHasDirectorySubscription(asRecord(product)?.supplier) : !store;
+};
+
 export const supplierHasActiveSubscription = (supplier: unknown) => {
   const record = asRecord(supplier);
   if (!record) return false;

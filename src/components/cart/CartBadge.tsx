@@ -8,7 +8,7 @@ import { useAuthHydrated, useAuthStore } from "@/store/useAuthStore";
 import { menuCartQuantity, useMenuCartHydrated, useMenuCartStore } from "@/store/useMenuCartStore";
 import { menuCartKey } from "@/store/useMenuCartStore";
 import { useMenuCartPermissions } from "@/hooks/useMenuCartPermissions";
-import { readSupplierDirectoryStatus } from "@/lib/supplierDirectory";
+import { readProductCatalogOnly } from "@/lib/supplierDirectory";
 
 type CartBadgeState = {
   count: number;
@@ -67,7 +67,7 @@ export function CartBadge() {
         const firstItem = items[0] && typeof items[0] === "object" ? items[0] as Record<string, unknown> : {};
         const product = firstItem.product && typeof firstItem.product === "object" ? firstItem.product as Record<string, unknown> : {};
         const slug = typeof product.slug === "string" ? product.slug : null;
-        if (await readSupplierDirectoryStatus(slug) !== false) return 0;
+        if (await readProductCatalogOnly(slug) !== false) return 0;
         return items.reduce((s, it) => {
           const line = it && typeof it === "object" ? it as Record<string, unknown> : {};
           return s + (Number(line.quantity ?? 0) || 0);

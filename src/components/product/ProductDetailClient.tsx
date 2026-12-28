@@ -33,7 +33,7 @@ import Link from "next/link";
 import { useFavoritesStore } from "@/store/useFavoritesStore";
 import { cn } from "@/lib/utils";
 import { Toast } from "@/components/ui/Toast";
-import { productHasActiveSupplierSubscription, supplierHasDirectorySubscription } from "@/lib/subscriptionAccess";
+import { productHasActiveSupplierSubscription, productStoreFlag, productIsCatalogOnly } from "@/lib/subscriptionAccess";
 import { getSpanishErrorMessage, translateStockErrorMessage } from "@/lib/errorMessages";
 import { getPropertyOperationLabels, type PropertyOperationType } from "@/lib/propertyOperation";
 import { PropertyOperationBadge } from "@/components/product/PropertyOperationBadge";
@@ -141,17 +141,6 @@ const sanitizeHtml = (html: string) => {
   if (!html) return "";
   return DOMPurify.sanitize(html);
 };
-
-function readOptionalBoolean(value: unknown) {
-  if (typeof value === "boolean") return value;
-  if (typeof value === "number") return value === 1 ? true : value === 0 ? false : undefined;
-  if (typeof value === "string") {
-    const normalized = value.trim().toLowerCase();
-    if (["true", "1", "yes", "si", "sí"].includes(normalized)) return true;
-    if (["false", "0", "no"].includes(normalized)) return false;
-  }
-  return undefined;
-}
 
 import { useChat } from "@/context/ChatContext";
 import { useChatStore } from "@/store/useChatStore";
@@ -282,14 +271,9 @@ export default function ProductDetailPage({ initialProduct, demoCatalogHref, bus
   const catalogHref = demoCatalogHref ?? (catalog.isRealEstate && supplierSlug
     ? `/empresas/${encodeURIComponent(supplierSlug)}/productos/`
     : null);
-  const supplierHasStore =
-    readOptionalBoolean(product?.has_store) ??
-    readOptionalBoolean(product?.supplier_has_store) ??
-    readOptionalBoolean(product?.supplier?.has_store) ??
-    true;
+  const supplierHasStore = productStoreFlag(product) ?? true;
   const supplierSubscriptionActive = productHasActiveSupplierSubscription(product);
-  const isDirectory = supplierHasDirectorySubscription(product?.supplier);
-  const showStoreCommerce = supplierHasStore && !isDirectory && !catalog.isRealEstate;
+  const showStoreCommerce = !productIsCatalogOnly(product) && !catalog.isRealEstate;
   const isOwnProduct = Boolean(
     user &&
       product &&
@@ -328,7 +312,7 @@ export default function ProductDetailPage({ initialProduct, demoCatalogHref, bus
   };
 
   const handleAddToCart = async () => {
-    if (isDirectory) return;
+    if (catalog.isRealEstate) return;
     if (!token) {
       setIsLoginModalOpen(true);
       return;
@@ -339,7 +323,7 @@ export default function ProductDetailPage({ initialProduct, demoCatalogHref, bus
       setCartToast({ type: "error", message: "No puedes agregar productos de tu propia cuenta." });
       return;
     }
-    if (!supplierHasStore) {
+    if (!showStoreCommerce) {
       setCartToast({ type: "error", message: "Esta tienda no tiene compras habilitadas por el momento." });
       return;
     }
