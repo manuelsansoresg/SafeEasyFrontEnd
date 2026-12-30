@@ -10,7 +10,7 @@ export default function RegisterPage() {
             Activa tu plan de proveedor
           </h1>
           <p className="text-base leading-8 text-gray-500 md:text-lg">
-            Crea tu cuenta, revisa tu ficha de pago y continúa a Mercado Pago para completar la suscripción.
+            Crea tu cuenta para activar la prueba gratuita o completar la compra de tu plan.
           </p>
         </div>
         

@@ -17,6 +17,7 @@ type CheckoutPlan = {
   name: string;
   price: number;
   period: string;
+  trialDays?: 15 | 30 | null;
   description: string;
   features: string[];
 };
@@ -69,7 +70,7 @@ const formatCurrency = (value: number) =>
   new Intl.NumberFormat('es-MX', {
     style: 'currency',
     currency: 'MXN',
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(value);
 
 const getMessage = (error: unknown) => {
@@ -222,6 +223,7 @@ interface StepCheckoutProps {
   referralCode?: string;
   accessCode?: string;
   directoryCheckout?: boolean;
+  onCheckoutStart: () => void;
 }
 
 export default function StepCheckout({
@@ -229,6 +231,7 @@ export default function StepCheckout({
   referralCode = '',
   accessCode = '',
   directoryCheckout = false,
+  onCheckoutStart,
 }: StepCheckoutProps) {
   const { login } = useAuthStore();
   const planId = parseInt(selectedPlan || '1', 10);
@@ -252,6 +255,7 @@ export default function StepCheckout({
   const [checkingCompanyName, setCheckingCompanyName] = useState(false);
   const [companyNameError, setCompanyNameError] = useState<string | null>(null);
   const [createdUserId, setCreatedUserId] = useState<number | null>(null);
+  const [registrationComplete, setRegistrationComplete] = useState(false);
   const [createdUserEmail, setCreatedUserEmail] = useState<string | null>(null);
   const [originalUserFields, setOriginalUserFields] = useState<{
     name: string;
@@ -302,6 +306,7 @@ export default function StepCheckout({
     () => serverPlans.find((item) => item.id === planId) ?? null,
     [planId, serverPlans],
   );
+  const registrationFieldsLocked = loading || checkingCompanyName || registrationComplete;
   const directoryPlanIsValid = !directoryCheckout || matchedServerPlan?.is_directory === true;
 
   const plan = useMemo<CheckoutPlan>(() => {
@@ -318,6 +323,7 @@ export default function StepCheckout({
       id: matched.id,
       name: matched.title || fallbackPlan.name,
       price: matched.price,
+      trialDays: matched.trial_enabled === true ? matched.trial_duration_days : null,
       period: matched.duration === 'monthly' ? 'mes' : 'año',
       description: matched.description || fallbackPlan.description,
       features:
@@ -402,6 +408,42 @@ export default function StepCheckout({
     }
   };
 
+  const completeCheckout = async () => {
+    let purchase;
+    try {
+      purchase = await subscriptionsService.purchase(
+        plan.id, 'transfer', undefined, plan.trialDays ? { accessCode: accessCode.trim() || undefined } : undefined,
+      );
+    } catch (purchaseError) {
+      throw new Error(translateBackendMessage(getMessage(purchaseError), plan.trialDays
+        ? 'La cuenta fue creada, pero no pudimos activar la prueba gratuita.'
+        : 'La cuenta fue creada, pero no pudimos iniciar el pago.'));
+    }
+
+    if (plan.trialDays && purchase.trial_activated === true) {
+      window.location.assign('/admin/my-subscription');
+      return;
+    }
+    if (plan.trialDays) {
+      throw new Error(purchase.message || 'No pudimos confirmar la activación de la prueba gratuita.');
+    }
+
+    const isDev = process.env.NODE_ENV === 'development';
+    const safeInitPoint = isDev
+      ? (getSafeMercadoPagoUrl(purchase.sandbox_init_point || '') || getSafeMercadoPagoUrl(purchase.init_point || ''))
+      : getSafeMercadoPagoUrl(purchase.init_point || '');
+
+    if (!safeInitPoint) {
+      throw new Error('No pudimos generar el enlace de pago. Contactá soporte.');
+    }
+
+    if (directoryCheckout) {
+      saveDirectoryCheckoutContext(formData.email);
+      trackDirectoryInitiateCheckout(plan.id, plan.price);
+    }
+    window.location.href = safeInitPoint;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -437,18 +479,23 @@ export default function StepCheckout({
       return;
     }
 
-    if (loading || checkingCompanyName) {
+    if (loading || loadingPlans || checkingCompanyName) {
       return;
     }
 
-    const nameExists = await checkCompanyNameAvailability(formData.companyName);
-    if (nameExists) {
+    if (!registrationComplete && await checkCompanyNameAvailability(formData.companyName)) {
       return;
     }
 
+    onCheckoutStart();
     setLoading(true);
 
     try {
+      if (registrationComplete) {
+        await completeCheckout();
+        return;
+      }
+
       let userId: number;
 
       if (createdUserId) {
@@ -572,7 +619,7 @@ export default function StepCheckout({
       });
 
       if (!loginResponse.ok) {
-        throw new Error(await buildRequestError(loginResponse, 'No pudimos iniciar sesión para continuar con el pago.'));
+        throw new Error(await buildRequestError(loginResponse, 'No pudimos iniciar sesión para continuar con el registro.'));
       }
 
       const loginData = await loginResponse.json() as {
@@ -581,7 +628,7 @@ export default function StepCheckout({
       };
 
       if (!loginData.access_token) {
-        throw new Error('No recibimos un token válido para iniciar el pago.');
+        throw new Error('No recibimos un token válido para iniciar sesión.');
       }
 
       login(loginData.access_token, loginData.refresh_token || null, {
@@ -601,18 +648,12 @@ export default function StepCheckout({
         const backendMessage = extractBackendMessage(supplierBody);
         const lowerMessage = String(backendMessage || '').toLowerCase();
         if (lowerMessage.includes('ya tiene un perfil') || lowerMessage.includes('already has') || lowerMessage.includes('409')) {
-          // El backend auto-crea el supplier al registrar con role: 'supplier'.
-          // Un 409 aquí significa que ya existe. Intentamos obtener el existente.
-          try {
-            const existingSupplierResponse = await fetchWithAuth('/api/suppliers/me');
-            if (existingSupplierResponse.ok) {
-              const existingSupplier = await existingSupplierResponse.json() as { id?: number };
-              if (existingSupplier?.id) {
-                // Supplier existente encontrado, continuar con la compra
-              }
-            }
-          } catch {
-            // Si no podemos obtener el supplier existente, continuar igual — la compra lo resolverá
+          const existingSupplierResponse = await fetchWithAuth('/api/suppliers/me');
+          const existingSupplier = existingSupplierResponse.ok
+            ? await existingSupplierResponse.json() as { id?: number }
+            : null;
+          if (!existingSupplier?.id) {
+            throw new Error('La cuenta se creó, pero no pudimos confirmar tu perfil de proveedor. Intenta de nuevo.');
           }
         } else {
           setCompanyNameError('Ya existe una empresa registrada con ese nombre. Por favor, elige un nombre diferente para tu empresa.');
@@ -639,31 +680,9 @@ export default function StepCheckout({
         throw new Error(translateBackendMessage(safeMessage, 'Cuenta creada, pero no pudimos registrar tu empresa.'));
       }
 
-      setCreatedUserId(null);
-      setCreatedUserEmail(null);
-      setOriginalUserFields(null);
+      setRegistrationComplete(true);
 
-      let purchase;
-      try {
-        purchase = await subscriptionsService.purchase(plan.id, 'transfer');
-      } catch (purchaseError) {
-        throw new Error(translateBackendMessage(getMessage(purchaseError), 'No pudimos crear la ficha de pago. La cuenta fue creada pero el pago no se pudo iniciar. Contactá soporte si el problema persiste.'));
-      }
-
-      const isDev = process.env.NODE_ENV === 'development';
-      const safeInitPoint = isDev
-        ? (getSafeMercadoPagoUrl(purchase.sandbox_init_point || '') || getSafeMercadoPagoUrl(purchase.init_point || ''))
-        : getSafeMercadoPagoUrl(purchase.init_point || '');
-
-      if (!safeInitPoint) {
-        throw new Error('No pudimos generar el enlace de pago. Contactá soporte.');
-      }
-
-      if (directoryCheckout) {
-        saveDirectoryCheckoutContext(formData.email);
-        trackDirectoryInitiateCheckout(plan.id, plan.price);
-      }
-      window.location.href = safeInitPoint;
+      await completeCheckout();
 
     } catch (submitError) {
       const safeError = DOMPurify.sanitize(getMessage(submitError), {
@@ -675,19 +694,19 @@ export default function StepCheckout({
     }
   };
 
-  if (directoryCheckout && !directoryPlanIsValid) {
+  if (loadingPlans || !matchedServerPlan || !directoryPlanIsValid) {
     return (
       <div className="flex min-h-64 items-center justify-center rounded-xl border border-gray-100 bg-white p-6 text-center shadow-sm">
         {loadingPlans ? (
           <div className="flex items-center gap-3 text-sm font-medium text-gray-500">
             <Loader2 className="animate-spin text-primary" size={20} aria-hidden="true" />
-            Cargando Plan Directorio...
+            Cargando plan...
           </div>
         ) : (
           <div>
-            <p className="font-semibold text-gray-900">El Plan Directorio no está disponible.</p>
+            <p className="font-semibold text-gray-900">{directoryCheckout ? 'El Plan Directorio no está disponible.' : 'El plan seleccionado no está disponible.'}</p>
             <p className="mt-2 text-sm text-gray-500">
-              {planLoadFailed ? 'No pudimos cargar el plan. Intenta nuevamente.' : 'La liga no corresponde a un Plan Directorio activo.'}
+              {planLoadFailed ? 'No pudimos cargar el plan. Intenta nuevamente.' : 'Vuelve al listado para elegir un plan disponible.'}
             </p>
           </div>
         )}
@@ -697,6 +716,12 @@ export default function StepCheckout({
 
   return (
     <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
+      {!plan.trialDays && (
+        <div className="flex flex-col gap-1 rounded-lg border border-gray-100 bg-[#f2f3f4] px-4 py-3 sm:flex-row sm:items-center sm:justify-between lg:col-span-2">
+          <p className="text-sm font-semibold text-primary">Cuenta de proveedor</p>
+          <p className="text-sm text-gray-500">Registra tu cuenta y continúa a Mercado Pago</p>
+        </div>
+      )}
       <aside className="h-full rounded-lg border border-gray-100 bg-white p-6 shadow-sm lg:sticky lg:top-28">
         <div className="mb-5 flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#f2f3f4] text-primary">
@@ -709,11 +734,20 @@ export default function StepCheckout({
         </div>
 
         <div className="rounded-lg bg-[#f2f3f4] p-5">
-          <p className="text-sm text-gray-500">Total a pagar</p>
-          <div className="mt-2 flex items-end gap-2">
-            <span className="text-4xl font-bold text-primary">{formatCurrency(plan.price)}</span>
-            <span className="pb-1 text-sm text-gray-500">/{plan.period}</span>
-          </div>
+          {plan.trialDays ? (
+            <>
+              <p className="text-3xl font-bold text-primary">Hoy pagas $0 MXN</p>
+              <p className="mt-2 text-sm text-gray-500">Precio al comprar el plan: {formatCurrency(plan.price)} MXN / {plan.period}</p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-gray-500">Total a pagar</p>
+              <div className="mt-2 flex items-end gap-2">
+                <span className="text-4xl font-bold text-primary">{formatCurrency(plan.price)}</span>
+                <span className="pb-1 text-sm text-gray-500">/{plan.period}</span>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="mt-6">
@@ -730,14 +764,16 @@ export default function StepCheckout({
 
         <div className="mt-6 flex items-start gap-3 rounded-lg border border-gray-100 p-4 text-sm leading-6 text-gray-500">
           <ShieldCheck className="mt-0.5 shrink-0 text-primary" size={18} />
-          El pago se completa de forma segura en Mercado Pago.
+          {plan.trialDays
+            ? 'Al terminar la prueba, puedes comprar el plan para seguir usándolo. La prueba vence sin cobro automático.'
+            : 'El pago se completa de forma segura en Mercado Pago.'}
         </div>
       </aside>
 
       <section className="rounded-lg border border-gray-100 bg-white p-6 shadow-sm md:p-8">
         <div className="mb-8">
           <p className="font-[family-name:var(--font-varela-round)] text-lg text-secondary">Registro de usuario</p>
-          <h2 className="mt-2 text-3xl font-bold text-gray-950">Crea tu cuenta y paga tu plan</h2>
+          <h2 className="mt-2 text-3xl font-bold text-gray-950">{plan.trialDays ? `Crea tu cuenta y prueba ${plan.name} gratis por ${plan.trialDays} días` : 'Crea tu cuenta y paga tu plan'}</h2>
           <p className="mt-3 text-sm leading-7 text-gray-500">
             Primero creamos tu usuario. Después podrás personalizar los datos de tu empresa desde tu panel.
           </p>
@@ -755,6 +791,7 @@ export default function StepCheckout({
             <input
               type="text"
               name="name"
+              readOnly={registrationFieldsLocked}
               required
               value={formData.name}
               onChange={handleChange}
@@ -769,6 +806,7 @@ export default function StepCheckout({
               <input
                 type="text"
                 name="lastName"
+                readOnly={registrationFieldsLocked}
                 required
                 value={formData.lastName}
                 onChange={handleChange}
@@ -784,6 +822,7 @@ export default function StepCheckout({
               <input
                 type="text"
                 name="secondLastName"
+                readOnly={registrationFieldsLocked}
                 required={!directoryCheckout}
                 value={formData.secondLastName}
                 onChange={handleChange}
@@ -798,6 +837,7 @@ export default function StepCheckout({
             <input
               type="email"
               name="email"
+              readOnly={registrationFieldsLocked || createdUserId !== null}
               required
               value={formData.email}
               onChange={handleChange}
@@ -811,6 +851,7 @@ export default function StepCheckout({
             <input
               type="text"
               name="companyName"
+              readOnly={registrationFieldsLocked}
               required
               maxLength={255}
               value={formData.companyName}
@@ -846,6 +887,7 @@ export default function StepCheckout({
               <input
                 type="text"
                 name="sellerCode"
+                readOnly={registrationFieldsLocked}
                 value={formData.sellerCode}
                 onChange={handleChange}
                 className="h-12 w-full rounded-lg border border-gray-200 px-4 text-gray-900 outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10"
@@ -864,6 +906,7 @@ export default function StepCheckout({
                 <input
                   type={showPassword ? 'text' : 'password'}
                   name="password"
+                  readOnly={registrationFieldsLocked}
                   required
                   minLength={8}
                   value={formData.password}
@@ -888,6 +931,7 @@ export default function StepCheckout({
                 <input
                   type={showConfirmPassword ? 'text' : 'password'}
                   name="confirmPassword"
+                  readOnly={registrationFieldsLocked}
                   required
                   minLength={8}
                   value={formData.confirmPassword}
@@ -914,7 +958,7 @@ export default function StepCheckout({
 
           <button
             type="submit"
-            disabled={loading || checkingCompanyName}
+            disabled={loading || loadingPlans || checkingCompanyName}
             className="inline-flex h-13 w-full items-center justify-center gap-2 rounded-lg bg-primary px-6 font-bold text-white transition hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
             aria-busy={loading || checkingCompanyName}
           >
@@ -925,13 +969,13 @@ export default function StepCheckout({
               </>
             ) : loading ? (
               <>
-                <CreditCard size={20} aria-hidden="true" />
-                Preparando pago...
+                {plan.trialDays ? <ShieldCheck size={20} aria-hidden="true" /> : <CreditCard size={20} aria-hidden="true" />}
+                {plan.trialDays ? 'Activando prueba...' : 'Preparando pago...'}
               </>
             ) : (
               <>
-                <CreditCard size={20} aria-hidden="true" />
-                Pagar
+                {plan.trialDays ? <ShieldCheck size={20} aria-hidden="true" /> : <CreditCard size={20} aria-hidden="true" />}
+                {plan.trialDays ? `Activar mis ${plan.trialDays} días gratis` : 'Pagar'}
               </>
             )}
           </button>

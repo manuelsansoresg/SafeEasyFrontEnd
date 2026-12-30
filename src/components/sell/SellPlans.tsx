@@ -18,6 +18,8 @@ type ApiPlan = {
   price: number;
   features?: unknown;
   duration: PlanDuration;
+  trial_enabled?: boolean;
+  trial_duration_days?: 15 | 30 | null;
   is_active?: boolean;
   is_directory?: boolean;
   max_active_products?: number | null;
@@ -43,6 +45,7 @@ type SellPlan = {
   name: string;
   price: string;
   annualizedPrice: number;
+  trialDays: 15 | 30 | null;
   period: string;
   description: string;
   featureLines: string[];
@@ -162,6 +165,7 @@ const mapApiPlan = (plan: ApiPlan): SellPlan => {
     price: formatCurrency(Number(plan.price || 0)),
     annualizedPrice: Number(plan.price || 0) * (plan.duration === 'monthly' ? 12 : 1),
     period: formatPeriod(plan.duration),
+    trialDays: plan.trial_enabled === true ? plan.trial_duration_days ?? null : null,
     description,
     featureLines: getPlanFeatureLines({
       features: plan.features,
@@ -328,8 +332,9 @@ const PlanCard = ({ plan, highlight, registerHref, isEntryPlan }: PlanCardProps)
           <span className="font-[family-name:var(--font-varela-round)] text-[2.6rem] leading-none tracking-tight md:text-5xl">{plan.price}</span>
           <span className={`text-sm ${highlight ? 'text-white/75' : 'text-gray-500'}`}>MXN {plan.period}</span>
         </div>
-        <Link href={registerHref} onClick={() => trackMetaCustomEvent('SellPlanSelected', { plan_id: String(plan.id) })} className={`mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#168e00] ${highlight ? 'bg-white text-[#004e28] hover:bg-[#eaf8e5]' : 'bg-[#004e28] text-white hover:bg-[#eaf8e5] hover:text-[#004e28]'}`} aria-label={`Elegir ${plan.name}`}>
-          Elegir este plan<ArrowRight size={16} aria-hidden="true" />
+        {plan.trialDays && <p className="mt-3 text-sm font-semibold">Prueba gratuita de {plan.trialDays} días</p>}
+        <Link href={registerHref} onClick={() => trackMetaCustomEvent('SellPlanSelected', { plan_id: String(plan.id) })} className={`mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#168e00] ${highlight ? 'bg-white text-[#004e28] hover:bg-[#eaf8e5]' : 'bg-[#004e28] text-white hover:bg-[#eaf8e5] hover:text-[#004e28]'}`} aria-label={`${plan.trialDays ? "Iniciar prueba gratuita" : "Elegir este plan"}: ${plan.name}`}>
+          {plan.trialDays ? "Iniciar prueba gratuita" : "Elegir este plan"}<ArrowRight size={16} aria-hidden="true" />
         </Link>
       </header>
 

@@ -34,6 +34,8 @@ export interface Plan {
   is_listed?: boolean;
   is_renewable?: boolean;
   is_demo?: boolean;
+  trial_enabled?: boolean;
+  trial_duration_days?: 15 | 30 | null;
   is_directory?: boolean;
   allowed_once_per_supplier?: boolean;
   access_code?: string | null;
@@ -67,6 +69,7 @@ export interface Subscription {
   id: number;
   supplier_id: number;
   supplier_name: string;
+  is_trial?: boolean;
   status: SubscriptionStatus;
   plan_id: number;
   created_at: string;
@@ -125,7 +128,9 @@ export interface PurchaseResponse {
   init_point?: string;
   sandbox_init_point?: string;
   preference_id?: string;
-  subscription_payment_id?: number;
+  subscription_payment_id?: number | null;
+  trial_activated?: boolean;
+  trial_ends_at?: string | null;
   id?: number;
   status?: string;
   message?: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import { BusinessAIAllowance } from "@/components/admin/ai/AIAllowancePanel";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuthStore } from "@/store/useAuthStore";
 import { subscriptionsService } from "@/services/subscriptionsService";
 import { servicesService } from "@/services/servicesService";
@@ -47,6 +47,12 @@ const totalDays = (sub: Subscription): number => {
 };
 
 const progressPercent = (sub: Subscription): number => {
+  if (sub.is_trial) {
+    const start = Date.parse(sub.start_date ?? "");
+    const end = Date.parse(sub.end_date);
+    if (!(end > start)) return 0;
+    return Math.min(100, Math.max(0, ((Date.now() - start) / (end - start)) * 100));
+  }
   const remaining = daysRemaining(sub.end_date);
   const total = totalDays(sub);
   if (total <= 0) return 0;
@@ -65,6 +71,9 @@ const formatDate = (iso: string) => {
 
 const statusLabel = (subscription: Subscription | null) => {
   if (!subscription) return "Sin pago";
+  if (subscription.is_trial) {
+    return isSubscriptionActive(subscription) ? "Prueba gratuita activa" : "Prueba gratuita finalizada";
+  }
   if (isSubscriptionActive(subscription)) return "Activo";
   return "Pago no registrado";
 };
@@ -112,8 +121,8 @@ export default function MySubscriptionPage() {
   const [error, setError] = useState<string | null>(null);
   const [refreshingPayment, setRefreshingPayment] = useState(false);
   const [plans, setPlans] = useState<Plan[]>([]);
-  const [selectedPlanId, setSelectedPlanId] = useState<number | null>(null);
-  const [loadingPlans, setLoadingPlans] = useState(false);
+  const [chosenPlanId, setChosenPlanId] = useState<number | null>(null);
+  const [loadingPlans, setLoadingPlans] = useState(true);
   const [paying, setPaying] = useState(false);
   const [activeProductsCount, setActiveProductsCount] = useState(0);
   const [loadingProductUsage, setLoadingProductUsage] = useState(false);
@@ -269,28 +278,37 @@ export default function MySubscriptionPage() {
     };
   }, [accessCode, checkoutParamsReady, directoryCheckout, fetchMySubscription, token, isSupplier]);
 
-  useEffect(() => {
-    if (plans.length === 0) return;
-    if (requestedPlanId && plans.some((plan) => plan.id === requestedPlanId)) {
-      if (selectedPlanId !== requestedPlanId) setSelectedPlanId(requestedPlanId);
-      return;
-    }
-    if (selectedPlanId) return;
-    const currentPlanId = subscription?.plan_id;
-    const currentPlanIsAvailable = plans.some((plan) => plan.id === currentPlanId);
-    const nextPlanId = currentPlanIsAvailable && typeof currentPlanId === "number" ? currentPlanId : plans[0]?.id ?? null;
-    setSelectedPlanId(nextPlanId);
-  }, [plans, requestedPlanId, selectedPlanId, subscription?.plan_id]);
+  const trialEnd = subscription?.is_trial ? Date.parse(subscription.end_date) : NaN;
+  const [, setTrialClock] = useState(0);
 
-  const selectedPlan = useMemo(
-    () => plans.find((plan) => plan.id === selectedPlanId) ?? null,
-    [plans, selectedPlanId]
-  );
+  useEffect(() => {
+    let timeout: number;
+    const scheduleUpdate = () => {
+      const remaining = trialEnd - Date.now();
+      if (!(remaining > 0)) return;
+      timeout = window.setTimeout(() => {
+        setTrialClock(Date.now());
+        scheduleUpdate();
+      }, Math.min(remaining, 60_000));
+    };
+
+    scheduleUpdate();
+    return () => window.clearTimeout(timeout);
+  }, [trialEnd]);
+
+  const trialFinished = Boolean(subscription?.is_trial && trialEnd <= Date.now());
+  const currentPlan = plans.find((plan) => plan.id === subscription?.plan_id);
+  const requestedPlan = plans.find((plan) => plan.id === requestedPlanId);
+  const chosenPlan = plans.find((plan) => plan.id === chosenPlanId);
+  const selectedPlan = chosenPlan ?? (trialFinished ? currentPlan : requestedPlan ?? currentPlan ?? plans[0]);
+  const selectedPlanId = selectedPlan?.id ?? null;
+  const remainingDays = subscription ? daysRemaining(subscription.end_date) : 0;
 
   const shouldShowPaymentAction =
     !subscription ||
-    !isSubscriptionActive(subscription) ||
-    daysRemaining(subscription.end_date) <= RENEW_DAYS_THRESHOLD;
+    trialFinished ||
+    (!subscription.is_trial &&
+      (!isSubscriptionActive(subscription) || remainingDays <= RENEW_DAYS_THRESHOLD));
   const productLimit = Number(subscription?.plan?.max_active_products ?? 0);
   const hasProductLimit = Number.isFinite(productLimit) && productLimit > 0;
   const remainingProducts = hasProductLimit ? Math.max(0, productLimit - activeProductsCount) : 0;
@@ -303,6 +321,7 @@ export default function MySubscriptionPage() {
   const galleryImagesLimit = subscription?.plan?.max_gallery_images ?? null;
 
   const handlePaySelectedPlan = async () => {
+    if (paying || !shouldShowPaymentAction) return;
     if (!selectedPlan) {
       setError(directoryCheckout ? "El Plan Directorio no está disponible." : "Selecciona un plan para continuar con el pago.");
       return;
@@ -456,7 +475,7 @@ export default function MySubscriptionPage() {
               ? "Esta compra está reservada exclusivamente para el Plan Directorio."
               : "El proveedor ya existe. Elige un plan y genera la ficha de pago sin registrarte otra vez."
           }
-          onSelectPlan={setSelectedPlanId}
+          onSelectPlan={setChosenPlanId}
           onPay={handlePaySelectedPlan}
         />
       ) : (
@@ -465,38 +484,48 @@ export default function MySubscriptionPage() {
           <div className="lg:col-span-2 space-y-6">
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
               <div className="p-6 sm:p-8">
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                   <div className="flex items-center gap-4">
                     <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
                       <BadgeDollarSign size={28} />
                     </div>
                     <div>
                       <h2 className="text-xl font-bold text-gray-900">{subscription.plan?.title || "Plan"}</h2>
-                      <div className="flex items-center gap-3 mt-1">
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
                         <span className="text-sm text-gray-500">
                           {subscription.plan?.duration === "yearly" ? "Anual" : subscription.plan?.duration === "monthly" ? "Mensual" : "-"}
                         </span>
                         {isSubscriptionActive(subscription) ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-50 text-green-700 border border-green-100">
                             <CheckCircle size={12} />
-                            Activo
+                            {statusLabel(subscription)}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-100">
                             <Clock size={12} />
-                            Pago no registrado
+                            {statusLabel(subscription)}
                           </span>
                         )}
                       </div>
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
+                  <div className="shrink-0 sm:text-right">
+                    {subscription.is_trial && <p className="text-sm text-gray-600">Precio al comprar el plan</p>}
                     <div className="text-2xl font-bold text-gray-900">{formatCurrency(subscription.plan?.price)}</div>
                     <div className="text-xs text-gray-500">
                       {subscription.plan?.duration === "yearly" ? "por año" : "por mes"}
                     </div>
                   </div>
                 </div>
+
+                {subscription.is_trial && isSubscriptionActive(subscription) && (
+                  <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600">
+                    <span className="font-semibold text-primary">
+                      {remainingDays === 1 ? "Te queda 1 día" : `Te quedan ${remainingDays} días`}
+                    </span>
+                    <span>Termina el {formatDate(subscription.end_date)}</span>
+                  </div>
+                )}
 
                 {subscription.plan?.description && (
                   <p className="mt-6 text-gray-600 text-sm">{subscription.plan.description}</p>
@@ -507,34 +536,36 @@ export default function MySubscriptionPage() {
             {/* Progress & Dates */}
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8">
               <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-5">
-                {isSubscriptionActive(subscription) ? "Progreso" : "Estado del pago"}
+                {isSubscriptionActive(subscription) ? "Progreso" : subscription.is_trial ? "Estado de la prueba" : "Estado del pago"}
               </h3>
 
-              {isSubscriptionActive(subscription) ? (
+              {isSubscriptionActive(subscription) && !subscription.is_trial ? (
                 <div className="flex items-center gap-2 text-sm text-gray-600 mb-3">
                   <Calendar size={16} className="text-gray-400" />
                   Expira: {formatDate(subscription.end_date)}
                 </div>
-              ) : (
+              ) : !isSubscriptionActive(subscription) ? (
                 <div className="flex items-start gap-3 rounded-xl bg-amber-50 border border-amber-100 p-4 text-sm text-amber-800">
                   <Clock size={18} className="mt-0.5 shrink-0" />
-                  Este plan todavía no está activo porque no se registró un pago aprobado. Puedes elegir un plan y pagar sin crear otra cuenta.
+                  {subscription.is_trial
+                    ? "Puedes comprar un plan para recuperar el acceso."
+                    : "Este plan todavía no está activo porque no se registró un pago aprobado. Puedes elegir un plan y pagar sin crear otra cuenta."}
                 </div>
-              )}
+              ) : null}
 
               {isSubscriptionActive(subscription) ? (
                 <>
                   <div className="w-full bg-gray-100 rounded-full h-3 overflow-hidden mt-4">
                     <div
                       className={`h-full rounded-full transition-all duration-700 ${
-                        daysRemaining(subscription.end_date) <= RENEW_DAYS_THRESHOLD ? "bg-amber-400" : "bg-primary"
+                        (!subscription.is_trial && remainingDays <= RENEW_DAYS_THRESHOLD) || remainingDays <= 1 ? "bg-amber-400" : "bg-primary"
                       }`}
                       style={{ width: `${progressPercent(subscription)}%` }}
                     />
                   </div>
 
                   <div className="flex items-center justify-between mt-3 text-sm">
-                    <span className="text-gray-500">{daysRemaining(subscription.end_date)} días restantes</span>
+                    <span className="text-gray-500">{subscription.is_trial ? "Tiempo transcurrido" : `${remainingDays} días restantes`}</span>
                     <span className="text-gray-400">{Math.round(progressPercent(subscription))}%</span>
                   </div>
                 </>
@@ -557,7 +588,7 @@ export default function MySubscriptionPage() {
                   {isSubscriptionActive(subscription) ? (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-50 text-green-700 border border-green-100">
                       <CheckCircle size={10} />
-                      Activo
+                      {statusLabel(subscription)}
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-100">
@@ -714,20 +745,25 @@ export default function MySubscriptionPage() {
                 loadingPlans={loadingPlans}
                 paying={paying}
                 title={
-                  directoryCheckout
-                    ? "Plan Directorio"
-                    : isSubscriptionActive(subscription)
-                      ? "Próximo a vencer"
-                      : "Pago no registrado"
+                  trialFinished ? "Prueba gratuita finalizada"
+                    : directoryCheckout ? "Plan Directorio"
+                    : isSubscriptionActive(subscription) ? "Próximo a vencer" : "Pago no registrado"
                 }
                 description={
-                  directoryCheckout
-                    ? "Esta compra está reservada exclusivamente para el Plan Directorio."
-                    : isSubscriptionActive(subscription)
-                    ? `Te quedan ${daysRemaining(subscription.end_date)} días. Puedes pagar otro periodo.`
-                    : "El plan no está activo porque no hay un pago aprobado. Elige un plan y paga ahora."
+                  trialFinished
+                    ? loadingPlans
+                      ? "Puedes comprar un plan para recuperar el acceso."
+                      : currentPlan
+                        ? `Compra ${currentPlan.title} para recuperar el acceso.`
+                        : "El plan de tu prueba ya no está disponible. Elige otro del listado para recuperar el acceso."
+                    : directoryCheckout
+                      ? "Esta compra está reservada exclusivamente para el Plan Directorio."
+                      : isSubscriptionActive(subscription)
+                        ? `Te quedan ${remainingDays} días. Puedes pagar otro periodo.`
+                        : "El plan no está activo porque no hay un pago aprobado. Elige un plan y paga ahora."
                 }
-                onSelectPlan={setSelectedPlanId}
+                payLabel={trialFinished ? (selectedPlan ? `Comprar ${selectedPlan.title}` : "Comprar plan") : undefined}
+                onSelectPlan={setChosenPlanId}
                 onPay={handlePaySelectedPlan}
               />
             ) : null}
@@ -746,6 +782,7 @@ function PaymentPlanPanel({
   title,
   description,
   compact = false,
+  payLabel = "Pagar ahora",
   onSelectPlan,
   onPay,
 }: {
@@ -756,6 +793,7 @@ function PaymentPlanPanel({
   title: string;
   description: string;
   compact?: boolean;
+  payLabel?: string;
   onSelectPlan: (planId: number) => void;
   onPay: () => void;
 }) {
@@ -787,6 +825,8 @@ function PaymentPlanPanel({
                 key={plan.id}
                 type="button"
                 onClick={() => onSelectPlan(plan.id)}
+                aria-pressed={active}
+                disabled={paying}
                 className={`rounded-xl border p-4 text-left transition-all ${
                   active
                     ? "border-primary bg-primary/5 shadow-sm shadow-primary/10"
@@ -814,7 +854,7 @@ function PaymentPlanPanel({
         className="mt-6 w-full flex items-center justify-center gap-2 px-4 py-3 bg-primary text-white rounded-xl hover:bg-primary/90 transition-colors shadow-sm shadow-primary/20 font-medium disabled:opacity-60 disabled:cursor-not-allowed"
       >
         {paying ? <Loader2 className="animate-spin" size={18} /> : <CreditCard size={18} />}
-        {paying ? "Creando ficha de pago..." : "Pagar ahora"}
+        {paying ? "Creando ficha de pago..." : payLabel}
       </button>
     </div>
   );

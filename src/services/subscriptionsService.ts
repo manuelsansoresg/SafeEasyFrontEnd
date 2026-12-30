@@ -473,10 +473,10 @@ export const subscriptionsService = {
     return readJson<unknown>(response);
   },
 
-  async purchase(planId: number, paymentMethod: "transfer" | "card" | "card_terminal" = "transfer", supplierId?: number): Promise<PurchaseResponse> {
+  async purchase(planId: number, paymentMethod: "transfer" | "card" | "card_terminal" = "transfer", supplierId?: number, trial?: { accessCode?: string }): Promise<PurchaseResponse> {
     const body = JSON.stringify({
       plan_id: planId,
-      payment_method: paymentMethod,
+      ...(trial ? { start_trial: true, access_code: trial.accessCode } : { payment_method: paymentMethod }),
       ...(typeof supplierId === "number" ? { supplier_id: supplierId } : {}),
     });
     const options = { method: "POST", body, headers: { "Content-Type": "application/json" } };
@@ -487,10 +487,8 @@ export const subscriptionsService = {
       if (response.ok) break;
       if (response.status !== 404 && response.status !== 405) break;
     }
-    if (!response || !response.ok) {
-      const text = await response?.text().catch(() => "") ?? "";
-      throw new Error(`Failed to purchase subscription (${response?.status ?? "unknown"}) ${text}`.trim());
-    }
+    if (!response) throw new Error("No pudimos conectar con el servicio de suscripciones.");
+    await requireOk(response, trial ? "No pudimos activar la prueba gratuita." : "No pudimos iniciar el pago.");
     const json = await readJson<PurchaseResponse>(response);
     if (!json) throw new Error("Empty response from purchase endpoint");
     return json;
