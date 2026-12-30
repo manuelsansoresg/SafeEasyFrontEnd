@@ -84,7 +84,7 @@ export function Header() {
   }, [pathname]);
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-[45] flex flex-col font-sans">
+    <header className={`fixed top-0 left-0 right-0 z-[45] flex flex-col font-sans ${isMobileMenuOpen ? "max-xl:z-[65]" : ""}`}>
       {/* Main Header */}
       <div className="bg-primary text-white shadow-md transition-all duration-300">
         <div className="container mx-auto flex h-20 min-w-0 items-center justify-between gap-3 px-4 xl:h-24">
@@ -242,7 +242,7 @@ export function Header() {
                     id="header-mobile-menu"
                     className="overflow-hidden border-t border-white/10 bg-primary xl:hidden"
                 >
-                    <div className="flex max-h-[calc(100dvh-5rem)] flex-col gap-4 overflow-y-auto p-4">
+                    <div className="flex max-h-[calc(100dvh-5rem-1px)] flex-col gap-4 overflow-y-auto overscroll-y-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
                         <div className="pb-4 border-b border-white/10">
                             <Suspense fallback={<div className="w-full h-10 bg-primary/50 rounded-full" />}>
                                 <SearchBar />
@@ -292,7 +292,7 @@ export function Header() {
                                     logout();
                                     router.push("/login");
                                   }}
-                                  className="py-2 px-4 hover:bg-red-500/20 rounded-lg transition-colors flex items-center gap-3 text-red-300 text-left w-full"
+                                  className="min-h-11 py-2 px-4 hover:bg-red-500/20 rounded-lg transition-colors flex items-center gap-3 text-red-300 text-left w-full"
                                 >
                                   <LogOut size={18} /> Cerrar Sesión
                                 </button>
