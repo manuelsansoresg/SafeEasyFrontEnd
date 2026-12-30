@@ -34,6 +34,7 @@ interface PlanFormData {
   is_listed: boolean;
   is_renewable: boolean;
   is_demo: boolean;
+  trial_duration_days: "" | "15" | "30";
   is_directory: boolean;
   allowed_once_per_supplier: boolean;
   access_code: string;
@@ -60,6 +61,7 @@ const initialFormData: PlanFormData = {
   is_listed: true,
   is_renewable: true,
   is_demo: false,
+  trial_duration_days: "",
   is_directory: false,
   allowed_once_per_supplier: false,
   access_code: "",
@@ -119,6 +121,7 @@ export default function PlanForm({ initialData }: PlanFormProps) {
       is_listed: initialData.is_listed ?? true,
       is_renewable: initialData.is_renewable ?? true,
       is_demo: initialData.is_demo ?? false,
+      trial_duration_days: initialData.trial_duration_days === 15 ? "15" : initialData.trial_duration_days === 30 ? "30" : "",
       is_directory: initialData.is_directory ?? false,
       allowed_once_per_supplier: initialData.allowed_once_per_supplier ?? false,
       access_code: initialData.access_code || "",
@@ -328,6 +331,7 @@ export default function PlanForm({ initialData }: PlanFormProps) {
         is_listed: formData.is_listed,
         is_renewable: formData.is_renewable,
         is_demo: formData.is_demo,
+        trial_duration_days: formData.trial_duration_days === "15" ? 15 as const : formData.trial_duration_days === "30" ? 30 as const : null,
         is_directory: formData.is_directory,
         allowed_once_per_supplier: formData.allowed_once_per_supplier,
         ...(formData.is_demo ? { access_code: formData.access_code.trim() } : {}),
@@ -610,6 +614,26 @@ export default function PlanForm({ initialData }: PlanFormProps) {
               checked={formData.allowed_once_per_supplier}
               onChange={(checked) => setFormData((prev) => ({ ...prev, allowed_once_per_supplier: checked }))}
             />
+          </div>
+
+          <div className="space-y-2">
+            <label htmlFor="trial_duration_days" className="text-sm font-medium text-gray-700">
+              Prueba gratuita
+            </label>
+            <select
+              id="trial_duration_days"
+              className="w-full rounded-xl border border-gray-200 px-4 py-2 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              value={formData.trial_duration_days}
+              onChange={(event) => {
+                const days = event.target.value;
+                setFormData((prev) => ({ ...prev, trial_duration_days: days === "15" || days === "30" ? days : "" }));
+              }}
+            >
+              <option value="">Desactivada</option>
+              <option value="15">15 días</option>
+              <option value="30">30 días</option>
+            </select>
+            <p className="text-sm text-gray-500">Disponible al registrar una cuenta. Al vencer, el proveedor puede comprar el plan.</p>
           </div>
 
           {formData.is_demo ? (
