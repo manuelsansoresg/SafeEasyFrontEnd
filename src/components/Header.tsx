@@ -240,9 +240,9 @@ export function Header() {
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     id="header-mobile-menu"
-                    className="flex max-h-[calc(100dvh-5rem)] flex-col border-t border-white/10 bg-primary pb-[env(safe-area-inset-bottom)] xl:hidden"
+                    className="max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-y-contain border-t border-white/10 bg-primary xl:hidden"
                 >
-                    <div className="flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-y-none p-4">
+                    <div className="flex flex-col gap-4 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
                         <div className="pb-4 border-b border-white/10">
                             <Suspense fallback={<div className="w-full h-10 bg-primary/50 rounded-full" />}>
                                 <SearchBar />
@@ -289,6 +289,17 @@ export function Header() {
                                 >
                                   <User size={18} /> Mi cuenta
                                 </Link>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setIsMobileMenuOpen(false);
+                                    logout();
+                                    router.push("/login");
+                                  }}
+                                  className="flex min-h-11 w-full items-center gap-3 rounded-lg px-4 py-2 text-left text-red-300 transition-colors hover:bg-red-500/20"
+                                >
+                                  <LogOut size={18} /> Cerrar Sesión
+                                </button>
                               </>
                             ) : (
                               <Link href="/login" className="py-2 px-4 hover:bg-white/10 rounded-lg transition-colors">
@@ -297,21 +308,6 @@ export function Header() {
                             )}
                         </nav>
                     </div>
-                    {isAuthenticated && (
-                      <div className="shrink-0 border-t border-white/10 px-4 py-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsMobileMenuOpen(false);
-                            logout();
-                            router.push("/login");
-                          }}
-                          className="flex min-h-11 w-full items-center gap-3 rounded-lg px-4 py-2 text-left text-red-300 transition-colors hover:bg-red-500/20"
-                        >
-                          <LogOut size={18} /> Cerrar Sesión
-                        </button>
-                      </div>
-                    )}
                 </motion.div>
             )}
         </AnimatePresence>
