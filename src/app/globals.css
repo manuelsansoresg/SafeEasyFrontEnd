@@ -55,6 +55,14 @@ body {
   font-family: var(--font-sans);
 }
 
+@media (width < 80rem) {
+  html:has(#header-mobile-menu),
+  body:has(#header-mobile-menu) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+}
+
 @keyframes portal-customizer-breathe {
   0%, 100% {
     transform: scale(1);
